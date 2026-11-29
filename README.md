@@ -1,7 +1,7 @@
 # Nominated: an Academy Award film tracker
 
 <!-- site-summary:start -->
-<!-- This section is this project's card on https://mendus59.github.io and is copied there daily.
+<!-- This section is this project's card on https://patmendus.com and is copied there daily.
      Keep it true of what's on main: one plain-text summary line (max 160 characters), then 1-6 short bullets.
      See CLAUDE.md ("Site summary"). -->
 Track every Academy Award–nominated film you've seen.
@@ -55,7 +55,7 @@ firebase.json           Firebase CLI config (points at firestore.rules)
 3. **Turn on sign-in methods:** Build → **Authentication** → Get started → Sign-in method:
    - Enable **Email/Password**.
    - Enable **Google** and pick a support email.
-4. **Authorize your domain:** Authentication → Settings → **Authorized domains** → Add domain → `mendus59.github.io`.
+4. **Authorize your domain:** Authentication → Settings → **Authorized domains** → Add domain → `patmendus.com`.
    (`localhost` is already there for local testing.)
 5. **Create the database:** Build → **Firestore Database** → Create database → choose a location → start in **production mode**.
 6. **Publish the security rules:** in Firestore → **Rules**, replace the contents with [`firestore.rules`](firestore.rules) and click **Publish**.
@@ -83,7 +83,7 @@ Deployment is automated by two workflows in [`.github/workflows/`](.github/workf
 ### One-time setup
 
 1. **Turn on Pages via Actions:** on GitHub go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
-2. Push to `main`. Watch the run in the **Actions** tab. When it finishes, the site is live at **https://mendus59.github.io/academy_award_tracker/**.
+2. Push to `main`. Watch the run in the **Actions** tab. When it finishes, the site is live at **https://patmendus.com/academy_award_tracker/**.
 3. *(Optional)* **Deploy Firestore rules automatically.** Until this is set up, the rules workflow skips itself with a notice, and you publish rules by hand in the Firebase console.
    1. In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts?project=academy-award-tracker), create a service account (e.g. `github-rules-deployer`). Give it the **Firebase Rules Admin** and **Service Usage Consumer** roles.
    2. Open the service account → **Keys → Add key → Create new key → JSON**, which downloads a file.
