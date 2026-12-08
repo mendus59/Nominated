@@ -5,15 +5,21 @@ import { signedOutPage } from "./profiles.js";
 import { currentRoute } from "./router.js";
 import {
   MAX_POINTS,
+  NOT_REVEALED,
   ballotFor,
   categoryClosed,
   ceremonyTime,
+  filmYear,
   defaultPoints,
+  isPast,
+  pastEditions,
   pointsFor,
+  revealed,
   score,
   scheduleFor,
   templateCategories,
   upcomingEdition,
+  visibleBallot,
   votingState,
 } from "./ballot.js";
 import { printBallot } from "./print-ballot.js";
@@ -55,59 +61,86 @@ export async function renderPools() {
     return;
   }
   const next = upcomingEdition();
+  const past = pastEditions();
+  const yearOf = new Map(past.map((p) => [p.edition, p.year]));
   view.innerHTML = `
     <div class="page-head"><div><h1>Watch party pools</h1>
-      <p class="muted">Everyone picks who they think will win each category, then scores update live on Oscar night.</p></div></div>
+      <p class="muted">Everyone picks who they think will win each category, then scores update live on Oscar night.
+        Or replay an earlier year: pick who you think should have won, or guess the winners.</p></div></div>
     <div class="grid-2">
       <section class="panel" id="my-pools"><h2>Your pools</h2><p class="muted">Loading…</p></section>
       <section class="panel">
         <h2>Start a pool</h2>
-        ${next ? `
         <form id="pool-create" class="pool-form">
-          <p class="muted">For the <strong>${editionName(next.edition)}</strong> on ${fmtDay(ceremonyTime(next))}.
-            ${next.nominationsAt && new Date(next.nominationsAt) > new Date()
-              ? `Voting opens when nominations are announced on ${fmtDay(new Date(next.nominationsAt))}; you can invite people now.`
-              : ""}</p>
+          <label class="field">Ceremony
+            <select name="edition">
+              ${next ? `<option value="${next.edition}">${editionName(next.edition)} · ${fmtDay(ceremonyTime(next))} (upcoming)</option>` : ""}
+              <optgroup label="Earlier years">
+                ${past.map((p) => `<option value="${p.edition}">${editionName(p.edition)} · ${p.year} films</option>`).join("")}
+              </optgroup>
+            </select>
+          </label>
+          <p class="muted small" id="create-note"></p>
           <label class="field">Pool name<input name="name" maxlength="60" required value="${esc(`${myName()}'s Oscar party`)}"></label>
-          ${modeChoices("live")}
+          <div id="create-upcoming">${modeChoices("live")}</div>
+          <div id="create-past" hidden>${showWinnersChoice(true)}</div>
           ${friendsOnlyChoice(false)}
           <p class="muted small">Points per category start at sensible defaults (Best Picture is worth the most); you can change them after creating the pool.</p>
           <button class="btn primary">Create pool</button>
           <p class="form-status" id="create-status" role="status"></p>
-        </form>` : `<p class="muted">The next ceremony's dates aren't known yet. Check back once they're announced.</p>`}
+        </form>
       </section>
     </div>`;
 
   const form = $("#pool-create");
-  if (form) {
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const btn = form.querySelector("button");
-      const name = form.elements.name.value.trim();
-      if (!name) return;
-      btn.disabled = true;
-      try {
-        const cats = ballotFor(next.edition).map((c) => c.name);
-        const points = Object.fromEntries((cats.length ? cats : templateCategories(next.edition)).map((c) => [c, defaultPoints(c)]));
-        const id = await fb.createPool(state.user, myName(), {
-          name: name.slice(0, 60),
-          edition: next.edition,
-          points,
-          mode: form.elements.mode.value,
-          locksAt: ceremonyTime(next),
-          friendsOnly: form.elements.friendsOnly.checked,
-        });
-        myPools = null;
-        toast("Pool created. Share the invite link!");
-        location.hash = `#/pool/${id}`;
-      } catch (err) {
-        console.error(err);
-        $("#create-status").textContent = "Couldn't create the pool. Please try again.";
-        $("#create-status").classList.add("error");
-        btn.disabled = false;
-      }
-    };
-  }
+  const chosen = () => Number(form.elements.edition.value);
+  const isUpcoming = () => Boolean(next) && chosen() === next.edition;
+  const updateForm = () => {
+    const upcoming = isUpcoming();
+    $("#create-upcoming").hidden = !upcoming;
+    $("#create-past").hidden = upcoming;
+    $("#create-note").textContent = upcoming
+      ? next.nominationsAt && new Date(next.nominationsAt) > new Date()
+        ? `Voting opens when nominations are announced on ${fmtDay(new Date(next.nominationsAt))}; you can invite people now.`
+        : "Picks lock as the winners are announced on the night."
+      : `Replay the ${editionName(chosen())} (${yearOf.get(chosen())} films). Picks stay hidden until you reveal the results.`;
+    const nameInput = form.elements.name;
+    if (!nameInput.dataset.edited) nameInput.value = upcoming ? `${myName()}'s Oscar party` : `${myName()}'s ${yearOf.get(chosen())} Oscars replay`.slice(0, 60);
+  };
+  form.elements.name.addEventListener("input", (e) => (e.target.dataset.edited = "1"));
+  form.elements.edition.onchange = updateForm;
+  updateForm();
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector("button");
+    const name = form.elements.name.value.trim();
+    if (!name) return;
+    const edition = chosen();
+    const upcoming = isUpcoming();
+    btn.disabled = true;
+    try {
+      const cats = ballotFor(edition).map((c) => c.name);
+      const points = Object.fromEntries((cats.length ? cats : templateCategories(edition)).map((c) => [c, defaultPoints(c)]));
+      const id = await fb.createPool(state.user, myName(), {
+        name: name.slice(0, 60),
+        edition,
+        points,
+        mode: upcoming ? form.elements.mode.value : "start",
+        locksAt: upcoming ? ceremonyTime(next) : NOT_REVEALED,
+        friendsOnly: form.elements.friendsOnly.checked,
+        ...(upcoming ? {} : { past: true, showWinners: form.elements.showWinners.checked }),
+      });
+      myPools = null;
+      toast("Pool created. Share the invite link!");
+      location.hash = `#/pool/${id}`;
+    } catch (err) {
+      console.error(err);
+      $("#create-status").textContent = "Couldn't create the pool. Please try again.";
+      $("#create-status").classList.add("error");
+      btn.disabled = false;
+    }
+  };
 
   try {
     const pools = await loadMyPools(true);
@@ -118,7 +151,7 @@ export async function renderPools() {
       ${pools.sort((a, b) => b.edition - a.edition || a.name.localeCompare(b.name)).map((p) => `
         <div class="person">
           <span class="avatar" aria-hidden="true">🏆</span>
-          <div class="info"><div class="name">${esc(p.name)}</div><div class="muted">${editionName(p.edition)}</div></div>
+          <div class="info"><div class="name">${esc(p.name)}</div><div class="muted">${editionName(p.edition)}${p.past ? " · replay" : ""}</div></div>
           <div class="actions"><a class="btn small primary" href="#/pool/${esc(p.id)}">Open</a></div>
         </div>`).join("")}`;
   } catch (err) {
@@ -137,6 +170,11 @@ function modeChoices(mode, disabled = false) {
     <label class="choice"><input type="radio" name="mode" value="start" ${mode === "start" ? "checked" : ""}>
       All categories when the show starts <span class="muted">— classic pool rules</span></label>
   </fieldset>`;
+}
+
+function showWinnersChoice(on, disabled = false) {
+  return `<label class="choice"><input type="checkbox" name="showWinners" ${on ? "checked" : ""} ${disabled ? "disabled" : ""}>
+    Show the actual winners <span class="muted">— vote for who should have won. Untick to guess the winners instead.</span></label>`;
 }
 
 function friendsOnlyChoice(on) {
@@ -255,7 +293,7 @@ function syncPool({ pool }) {
   const ballot = ballotFor(pool.edition);
   // Show time moved (the yearly automation updates the schedule): the organizer's app follows it.
   const at = ceremonyTime(scheduleFor(pool.edition));
-  if (pool.owner === state.user.uid && at && pool.locksAt && at.getTime() !== pool.locksAt.getTime() && now < pool.locksAt && now < at) {
+  if (!isPast(pool) && pool.owner === state.user.uid && at && pool.locksAt && at.getTime() !== pool.locksAt.getTime() && now < pool.locksAt && now < at) {
     pool.locksAt = at;
     fb.updatePool(pool.id, { locksAt: at }).catch((err) => console.warn("Couldn't update the show time", err));
   }
@@ -294,7 +332,7 @@ function drawPool(data) {
     <div class="page-head"><div>
       <a href="#/pools" class="more-link back-link">All pools</a>
       <h1>${esc(pool.name)}</h1>
-      <p class="muted">${editionName(pool.edition)}${edition?.ceremony ? ` · ${fmtDay(ceremonyTime(edition))}` : ""}
+      <p class="muted">${editionName(pool.edition)}${isPast(pool) ? ` · ${filmYear(pool.edition)} films · replay` : edition?.ceremony ? ` · ${fmtDay(ceremonyTime(edition))}` : ""}
         · Organized by ${esc(owner?.displayName || "someone who left")} · ${plural(members.length, "member")}</p>
     </div>
     <button class="btn small" id="pool-refresh">↻ Refresh</button></div>
@@ -321,6 +359,13 @@ function statusText(pool, ballot) {
   const now = new Date();
   const ed = scheduleFor(pool.edition);
   const vs = votingState(pool, ballot, now);
+  if (isPast(pool)) {
+    if (!vs.open) return "Results are in and picks are locked. See how everyone did, and the pool's favorite in each category.";
+    const who = pool.owner === state.user.uid ? "reveal the results in Organizer settings" : "the organizer reveals the results";
+    return pool.showWinners
+      ? `The real winners are marked: pick who you think should have won. Picks stay hidden until ${who}.`
+      : `The winners are hidden: try to guess them. Picks stay hidden until ${who}.`;
+  }
   if (!vs.open && vs.reason === "nominations") {
     const at = ed?.nominationsAt ? new Date(ed.nominationsAt) : null;
     return `Voting opens when nominations are announced${at ? ` on ${fmtWhen(at)}` : ""}. Until then, invite people with the link.`;
@@ -341,10 +386,10 @@ function statusText(pool, ballot) {
 function drawStandings({ pool, members, votes }) {
   const el = $("#pool-standings");
   if (!el) return;
-  const ballot = ballotFor(pool.edition);
+  const ballot = visibleBallot(pool);
   $("#pool-status").textContent = statusText(pool, ballot);
-  const revealed = pool.locksAt && new Date() >= pool.locksAt;
-  const anyDecided = ballot.some((c) => c.winners.size);
+  const isRevealed = revealed(pool);
+  const anyDecided = ballot.some((c) => c.winners.size) && (!isPast(pool) || isRevealed);
   const rows = members.map((m) => {
     const picks = m.id === state.user.uid ? draft.picks : votes.get(m.id);
     const s = picks ? score(pool, ballot, picks) : null;
@@ -365,7 +410,7 @@ function drawStandings({ pool, members, votes }) {
             : total ? `<span class="muted small">${picked}/${total} picked</span>` : ""}</span>
         </li>`).join("")}
     </ol>
-    ${!revealed && total ? `<p class="muted small">Picks are hidden until the show starts.</p>` : ""}`;
+    ${!isRevealed && total ? `<p class="muted small">Picks are hidden until ${isPast(pool) ? "the results are revealed" : "the show starts"}.</p>` : ""}`;
 }
 
 function nomineeVoters(cat, nominee, data) {
@@ -377,12 +422,26 @@ function nomineeVoters(cat, nominee, data) {
   return names.length ? `<span class="voters"><span class="muted">Picked by</span> ${names.join(", ")}</span>` : "";
 }
 
+// The most-picked nominee(s) in each category, once picks are visible: cat -> Set(keys).
+function favoritePicks(data, ballot) {
+  const out = new Map();
+  const all = data.members.map((m) => (m.id === state.user.uid ? draft.picks : data.votes.get(m.id)) || {});
+  for (const cat of ballot) {
+    const counts = new Map();
+    all.forEach((p) => p[cat.name] && counts.set(p[cat.name], (counts.get(p[cat.name]) || 0) + 1));
+    const top = Math.max(0, ...counts.values());
+    if (top) out.set(cat.name, new Set([...counts].filter(([, c]) => c === top).map(([k]) => k)));
+  }
+  return out;
+}
+
 function drawBallot(data) {
   const el = $("#pool-ballot");
   if (!el) return;
   const { pool } = data;
-  const ballot = ballotFor(pool.edition);
+  const ballot = visibleBallot(pool);
   const now = new Date();
+  const favorites = revealed(pool, now) ? favoritePicks(data, ballot) : new Map();
   if (!ballot.length) {
     el.innerHTML = `<h2>Your ballot</h2>
       <p class="muted">The nominees aren't out yet. Once they're announced, your ballot appears here and you can print a blank one for the party.</p>`;
@@ -404,7 +463,8 @@ function drawBallot(data) {
       ${ballot.map((cat, ci) => {
         const closed = !vs.open || categoryClosed(pool, cat, now);
         const mine = picks[cat.name];
-        const result = cat.winners.size ? (cat.winners.has(mine) ? "right" : mine ? "wrong" : "") : "";
+        const scored = cat.winners.size && (!isPast(pool) || revealed(pool, now));
+        const result = scored ? (cat.winners.has(mine) ? "right" : mine ? "wrong" : "") : "";
         return `
         <fieldset class="ballot-cat ${closed ? "closed" : ""} ${result}" ${closed ? "disabled" : ""}>
           <legend><span>${esc(cat.label)}</span>
@@ -416,6 +476,7 @@ function drawBallot(data) {
               <input type="radio" name="cat-${ci}" value="${esc(n.key)}" data-cat="${esc(cat.name)}" ${mine === n.key ? "checked" : ""}>
               <span class="nom-text"><span class="nom-main">${esc(n.main)}</span>${n.sub ? `<span class="nom-sub">${esc(n.sub)}</span>` : ""}
                 ${nomineeVoters(cat, n, data)}</span>
+              ${favorites.get(cat.name)?.has(n.key) ? `<span class="fav-badge" title="Most picked in this pool">Pool favorite</span>` : ""}
               ${n.won ? `<span class="win-badge">Winner</span>` : ""}
             </label>`).join("")}
         </fieldset>`;
@@ -528,6 +589,7 @@ function drawSettings(data) {
   const { pool, members } = data;
   const el = $("#pool-manage");
   const started = pool.locksAt && new Date() >= pool.locksAt;
+  const past = isPast(pool);
   const ballot = ballotFor(pool.edition);
   const cats = ballot.length ? ballot.map((c) => c.name) : templateCategories(pool.edition);
   const labels = new Map(ballot.map((c) => [c.name, c.label]));
@@ -536,11 +598,11 @@ function drawSettings(data) {
     <h2>Organizer settings</h2>
     <form id="pool-settings" class="pool-form">
       <label class="field">Pool name<input name="name" maxlength="60" required value="${esc(pool.name)}"></label>
-      ${modeChoices(pool.mode, started)}
+      ${past ? showWinnersChoice(pool.showWinners, started) : modeChoices(pool.mode, started)}
       ${friendsOnlyChoice(pool.friendsOnly)}
       <fieldset class="points" ${lock}>
         <legend class="field">Points per category</legend>
-        ${started ? `<p class="muted small">Points are fixed now that the show has started.</p>` : ""}
+        ${started ? `<p class="muted small">Points are fixed now that ${past ? "the results are out" : "the show has started"}.</p>` : ""}
         <div class="points-grid">
           ${cats.map((c) => `
             <label><span>${esc(labels.get(c) || catLabel(c))}</span>
@@ -551,6 +613,10 @@ function drawSettings(data) {
       <button class="btn primary">Save settings</button>
       <p class="form-status" id="settings-status" role="status"></p>
     </form>
+    ${past && !started ? `
+    <h3 class="sub-head">Reveal results</h3>
+    <p class="muted small">Locks everyone's picks, shows them to the pool${pool.showWinners ? "" : " along with the real winners"}, and scores the pool.</p>
+    <button class="btn small primary" id="pool-reveal">Reveal results and lock picks</button>` : ""}
     ${members.length > 1 ? `
     <h3 class="sub-head">Members</h3>
     ${members.filter((m) => m.id !== pool.owner).map((m) => `
@@ -571,7 +637,8 @@ function drawSettings(data) {
     if (!name) return;
     const changes = { name, friendsOnly: form.elements.friendsOnly.checked };
     if (!started) {
-      changes.mode = form.elements.mode.value;
+      if (past) changes.showWinners = form.elements.showWinners.checked;
+      else changes.mode = form.elements.mode.value;
       changes.points = { ...pool.points };
       for (const input of el.querySelectorAll("[data-points]")) {
         const v = Math.round(Number(input.value));
@@ -616,6 +683,22 @@ function drawSettings(data) {
       }
     };
   });
+  const reveal = $("#pool-reveal");
+  if (reveal) {
+    reveal.onclick = async () => {
+      if (!confirm("Reveal the results? Everyone's picks will be locked and shown to the pool.")) return;
+      reveal.disabled = true;
+      try {
+        await fb.updatePool(pool.id, { locksAt: "now" });
+        await renderPool(pool.id, { force: true });
+        toast("Results revealed");
+      } catch (err) {
+        console.error(err);
+        toast("Couldn't reveal the results. Please try again.");
+        reveal.disabled = false;
+      }
+    };
+  }
   $("#pool-delete").onclick = async (e) => {
     if (!confirm(`Delete ${pool.name} for everyone? All picks will be lost.`)) return;
     e.target.disabled = true;

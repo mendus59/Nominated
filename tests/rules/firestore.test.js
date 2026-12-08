@@ -278,6 +278,20 @@ describe("watch party pools", () => {
     await assertSucceeds(join(as(BOB), BOB));
     await assertFails(create(as(ALICE), { friendsOnly: "yes" }));
   });
+  test("past pools: picks stay open until the organizer reveals the results", async () => {
+    const later = Timestamp.fromDate(new Date("2100-01-01T00:00:00Z"));
+    await assertFails(create(as(ALICE), { past: true, showWinners: false, mode: "live", locksAt: later }));
+    await assertSucceeds(create(as(ALICE), { past: true, showWinners: false, mode: "start", locksAt: later }, { past: true }));
+    await assertSucceeds(join(as(BOB), BOB));
+    await assertSucceeds(setDoc(doc(as(BOB), "pools/p1/votes/bob"), vote({ "BEST PICTURE": "tt1" })));
+    await assertFails(getDoc(doc(as(ALICE), "pools/p1/votes/bob")));
+    await assertFails(updateDoc(doc(as(ALICE), "pools/p1"), { past: false }));
+    await assertFails(updateDoc(doc(as(BOB), "pools/p1"), { locksAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(as(ALICE), "pools/p1"), { locksAt: serverTimestamp() }));
+    await assertSucceeds(getDoc(doc(as(ALICE), "pools/p1/votes/bob")));
+    await assertFails(setDoc(doc(as(BOB), "pools/p1/votes/bob"), vote({ "BEST PICTURE": "tt2" })));
+    await assertFails(updateDoc(doc(as(ALICE), "pools/p1"), { locksAt: later }));
+  });
   test("a replaced invite stops working", async () => {
     await seedPool({ invite: "a-brand-new-invite-code-xyz" });
     await assertFails(join(as(MALLORY), MALLORY));

@@ -29,7 +29,8 @@ service cloud.firestore {
     }
     function shortText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
     function poolLink() {
-      return request.resource.data.keys().hasOnly(['name', 'edition', 'joinedAt'])
+      return request.resource.data.keys().hasOnly(['name', 'edition', 'past', 'joinedAt'])
+        && request.resource.data.get('past', false) is bool
         && shortText(request.resource.data.name, 60)
         && request.resource.data.edition is int
         && stampedNow('joinedAt');
@@ -135,16 +136,23 @@ service cloud.firestore {
     // Oscar watch party pools. Members need not be friends: anyone with the invite link
     // (poolInvites/{code}, an unguessable code) can join, unless the organizer made the pool
     // friends-only. Only members can read a pool.
-    //   pools/{poolId}                 { owner, name, edition, points, mode, locksAt, closed, invite, friendsOnly, createdAt }
+    //   pools/{poolId}                 { owner, name, edition, points, mode, locksAt, closed, invite, friendsOnly,
+    //                                    past, showWinners, createdAt }
     //   pools/{poolId}/members/{uid}   { displayName, code, picked, joinedAt }
     //   pools/{poolId}/votes/{uid}     { picks: { category: nomineeKey }, updatedAt }
     // mode "live": each category closes when its winner is announced (any member's app adds it to
     // `closed` once the show has started); mode "start": every pick locks when the show starts.
     // Picks stay private to their owner until the show starts (locksAt).
+    // `past` pools replay an earlier ceremony: always mode "start", with locksAt far ahead until the
+    // organizer reveals the results (sets locksAt to now), which locks picks and shows everyone's.
     match /pools/{poolId} {
       function validPool(d) {
-        return d.keys().hasOnly(['owner', 'name', 'edition', 'points', 'mode', 'locksAt', 'closed', 'invite', 'friendsOnly', 'createdAt'])
+        return d.keys().hasOnly(['owner', 'name', 'edition', 'points', 'mode', 'locksAt', 'closed', 'invite', 'friendsOnly',
+                                 'past', 'showWinners', 'createdAt'])
           && d.get('friendsOnly', false) is bool
+          && d.get('past', false) is bool
+          && d.get('showWinners', false) is bool
+          && (d.get('past', false) == false || d.mode == 'start')
           && shortText(d.name, 60)
           && d.edition is int
           && d.points is map && d.points.size() <= 50
@@ -171,6 +179,7 @@ service cloud.firestore {
       allow update: if signedIn() && resource.data.owner == request.auth.uid
         && validPool(request.resource.data)
         && unchanged('owner') && unchanged('edition') && unchanged('createdAt')
+        && request.resource.data.get('past', false) == resource.data.get('past', false)
         && closedOnlyGrows()
         && (!started() || (unchanged('points') && unchanged('mode') && unchanged('locksAt')))
         && (unchanged('invite')
@@ -234,8 +243,9 @@ service cloud.firestore {
       allow list: if false;
       allow create: if signedIn()
         && code.size() >= 20 && code.size() <= 40
-        && request.resource.data.keys().hasOnly(['pool', 'name', 'ownerName', 'edition', 'friendsOnly'])
+        && request.resource.data.keys().hasOnly(['pool', 'name', 'ownerName', 'edition', 'friendsOnly', 'past'])
         && request.resource.data.get('friendsOnly', false) is bool
+        && request.resource.data.get('past', false) is bool
         && getAfter(poolPath(request.resource.data.pool)).data.owner == request.auth.uid
         && getAfter(poolPath(request.resource.data.pool)).data.invite == code
         && shortText(request.resource.data.name, 60)

@@ -559,6 +559,8 @@ textarea { width: 100%; resize: vertical; min-height: 84px; }
 .nominee:has(input:checked) { background: var(--gold-soft); }
 .nominee input { accent-color: var(--gold); margin: 3px 0 0; flex: none; }
 .nominee .win-badge { margin-left: auto; flex: none; }
+.fav-badge { margin-left: auto; flex: none; font-size: 0.66rem; font-weight: 600; color: var(--gold-text); border: 1px solid var(--gold); border-radius: var(--radius); padding: 2px 6px; white-space: nowrap; }
+.fav-badge + .win-badge { margin-left: 4px; }
 .nom-text { display: grid; min-width: 0; }
 .nom-sub { color: var(--muted); font-size: 0.8rem; }
 .voters { color: var(--gold-text); font-size: 0.76rem; }

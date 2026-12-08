@@ -129,3 +129,30 @@ test("create, join, vote, print and score a watch party pool", async ({ browser 
 
   expect(errors, "uncaught errors in the page").toEqual([]);
 });
+
+test("replay an earlier year with the winners hidden, then reveal", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.confirm = () => true;
+  });
+  await open(page, "#/pools");
+  await signUp(page, { name: "Carol", email: uniqueEmail("carol") });
+  await page.getByLabel("Ceremony").selectOption("97");
+  await expect(page.getByLabel("Pool name")).toHaveValue("Carol's 2024 Oscars replay");
+  await page.getByLabel(/Show the actual winners/).uncheck();
+  await page.getByRole("button", { name: "Create pool" }).click();
+  await expect(page.getByRole("heading", { name: "Carol's 2024 Oscars replay" })).toBeVisible();
+  await expect(page.locator("#pool-status")).toContainText("The winners are hidden");
+  await expect(page.locator("#pool-ballot .win-badge")).toHaveCount(0);
+
+  await pick(page, "Best Picture", /^Anora/).check();
+  await pick(page, "Best Director", /Brady Corbet/).check();
+  await expect(page.locator("#ballot-save")).toContainText("Saved · 2 of");
+
+  await page.getByRole("button", { name: "Reveal results and lock picks" }).click();
+  await expect(page.locator(".toast")).toContainText("Results revealed");
+  await expect(page.locator("#pool-status")).toContainText("Results are in");
+  await expect(page.locator("#pool-standings")).toContainText("10 pts"); // Anora won; Corbet didn't
+  await expect(pick(page, "Best Picture", /^Anora/)).toBeDisabled();
+  await expect(page.locator("fieldset.ballot-cat").first().locator(".win-badge")).toHaveCount(1);
+  await expect(page.locator("fieldset.ballot-cat").first()).toContainText("Pool favorite");
+});

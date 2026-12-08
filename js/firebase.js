@@ -273,7 +273,7 @@ const poolData = (snap) => {
 };
 
 // Creates a pool with its invite link, and makes the creator its first member.
-export async function createPool(user, displayName, { name, edition, points, mode, locksAt, friendsOnly = false }) {
+export async function createPool(user, displayName, { name, edition, points, mode, locksAt, friendsOnly = false, past = false, showWinners = false }) {
   const poolRef = F.doc(col("pools"));
   const invite = inviteCode();
   const batch = F.writeBatch(db);
@@ -287,11 +287,12 @@ export async function createPool(user, displayName, { name, edition, points, mod
     closed: {},
     invite,
     friendsOnly,
+    ...(past ? { past, showWinners } : {}),
     createdAt: F.serverTimestamp(),
   });
-  batch.set(ref("poolInvites", invite), { pool: poolRef.id, name, ownerName: displayName, edition, friendsOnly });
+  batch.set(ref("poolInvites", invite), { pool: poolRef.id, name, ownerName: displayName, edition, friendsOnly, ...(past ? { past } : {}) });
   batch.set(ref("pools", poolRef.id, "members", user.uid), { displayName, code: invite, picked: 0, joinedAt: F.serverTimestamp() });
-  batch.set(ref("users", user.uid, "pools", poolRef.id), { name, edition, joinedAt: F.serverTimestamp() });
+  batch.set(ref("users", user.uid, "pools", poolRef.id), { name, edition, ...(past ? { past } : {}), joinedAt: F.serverTimestamp() });
   await batch.commit();
   return poolRef.id;
 }
@@ -304,7 +305,12 @@ export async function getInvite(code) {
 export async function joinPool(user, displayName, invite) {
   const batch = F.writeBatch(db);
   batch.set(ref("pools", invite.pool, "members", user.uid), { displayName, code: invite.code, picked: 0, joinedAt: F.serverTimestamp() });
-  batch.set(ref("users", user.uid, "pools", invite.pool), { name: invite.name, edition: invite.edition, joinedAt: F.serverTimestamp() });
+  batch.set(ref("users", user.uid, "pools", invite.pool), {
+    name: invite.name,
+    edition: invite.edition,
+    ...(invite.past ? { past: true } : {}),
+    joinedAt: F.serverTimestamp(),
+  });
   await batch.commit();
 }
 
@@ -352,13 +358,15 @@ export function closeCategories(poolId, cats) {
   return F.updateDoc(ref("pools", poolId), ...pairs);
 }
 
-export function updatePool(poolId, { name, points, mode, locksAt, friendsOnly }) {
+// locksAt: a Date, or "now" (the server's time) to reveal a past pool's results.
+export function updatePool(poolId, { name, points, mode, locksAt, friendsOnly, showWinners }) {
   const changes = {};
   if (friendsOnly !== undefined) changes.friendsOnly = friendsOnly;
+  if (showWinners !== undefined) changes.showWinners = showWinners;
   if (name !== undefined) changes.name = name;
   if (points !== undefined) changes.points = points;
   if (mode !== undefined) changes.mode = mode;
-  if (locksAt !== undefined) changes.locksAt = F.Timestamp.fromDate(locksAt);
+  if (locksAt !== undefined) changes.locksAt = locksAt === "now" ? F.serverTimestamp() : F.Timestamp.fromDate(locksAt);
   return F.updateDoc(ref("pools", poolId), changes);
 }
 
@@ -370,7 +378,14 @@ export async function replaceInvite(pool, ownerName) {
   const invite = inviteCode();
   const batch = F.writeBatch(db);
   batch.delete(ref("poolInvites", pool.invite));
-  batch.set(ref("poolInvites", invite), { pool: pool.id, name: pool.name, ownerName, edition: pool.edition, friendsOnly: Boolean(pool.friendsOnly) });
+  batch.set(ref("poolInvites", invite), {
+    pool: pool.id,
+    name: pool.name,
+    ownerName,
+    edition: pool.edition,
+    friendsOnly: Boolean(pool.friendsOnly),
+    ...(pool.past ? { past: true } : {}),
+  });
   batch.update(ref("pools", pool.id), { invite });
   await batch.commit();
   return invite;
