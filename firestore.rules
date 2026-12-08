@@ -132,8 +132,9 @@ service cloud.firestore {
     }
 
     // Oscar watch party pools. Members need not be friends: anyone with the invite link
-    // (poolInvites/{code}, an unguessable code) can join. Only members can read a pool.
-    //   pools/{poolId}                 { owner, name, edition, points, mode, locksAt, closed, invite, createdAt }
+    // (poolInvites/{code}, an unguessable code) can join, unless the organizer made the pool
+    // friends-only. Only members can read a pool.
+    //   pools/{poolId}                 { owner, name, edition, points, mode, locksAt, closed, invite, friendsOnly, createdAt }
     //   pools/{poolId}/members/{uid}   { displayName, code, picked, joinedAt }
     //   pools/{poolId}/votes/{uid}     { picks: { category: nomineeKey }, updatedAt }
     // mode "live": each category closes when its winner is announced (any member's app adds it to
@@ -141,7 +142,8 @@ service cloud.firestore {
     // Picks stay private to their owner until the show starts (locksAt).
     match /pools/{poolId} {
       function validPool(d) {
-        return d.keys().hasOnly(['owner', 'name', 'edition', 'points', 'mode', 'locksAt', 'closed', 'invite', 'createdAt'])
+        return d.keys().hasOnly(['owner', 'name', 'edition', 'points', 'mode', 'locksAt', 'closed', 'invite', 'friendsOnly', 'createdAt'])
+          && d.get('friendsOnly', false) is bool
           && shortText(d.name, 60)
           && d.edition is int
           && d.points is map && d.points.size() <= 50
@@ -189,12 +191,17 @@ service cloud.firestore {
             && d.code is string;
         }
         allow read: if isMember(poolId);
-        // Joining needs the pool's current invite code (the organizer can replace a leaked link).
+        function poolAfter() { return getAfter(poolPath(poolId)).data; }
+        // Joining needs the pool's current invite code (the organizer can replace a leaked link),
+        // and for a friends-only pool, being the organizer's friend.
         allow create: if isUser(uid)
           && validMember(request.resource.data)
           && request.resource.data.picked == 0
           && stampedNow('joinedAt')
-          && getAfter(poolPath(poolId)).data.invite == request.resource.data.code;
+          && poolAfter().invite == request.resource.data.code
+          && (poolAfter().get('friendsOnly', false) == false
+              || poolAfter().owner == uid
+              || exists(/databases/$(database)/documents/users/$(poolAfter().owner)/friends/$(uid)));
         allow update: if isUser(uid)
           && validMember(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'picked']);
@@ -226,14 +233,16 @@ service cloud.firestore {
       allow list: if false;
       allow create: if signedIn()
         && code.size() >= 20 && code.size() <= 40
-        && request.resource.data.keys().hasOnly(['pool', 'name', 'ownerName', 'edition'])
+        && request.resource.data.keys().hasOnly(['pool', 'name', 'ownerName', 'edition', 'friendsOnly'])
+        && request.resource.data.get('friendsOnly', false) is bool
         && getAfter(poolPath(request.resource.data.pool)).data.owner == request.auth.uid
         && getAfter(poolPath(request.resource.data.pool)).data.invite == code
         && shortText(request.resource.data.name, 60)
         && shortText(request.resource.data.ownerName, 40)
         && request.resource.data.edition is int;
       allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'ownerName'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'ownerName', 'friendsOnly'])
+        && request.resource.data.get('friendsOnly', false) is bool
         && get(poolPath(resource.data.pool)).data.owner == request.auth.uid
         && shortText(request.resource.data.name, 60)
         && shortText(request.resource.data.ownerName, 40);

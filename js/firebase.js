@@ -271,7 +271,7 @@ const poolData = (snap) => {
 };
 
 // Creates a pool with its invite link, and makes the creator its first member.
-export async function createPool(user, displayName, { name, edition, points, mode, locksAt }) {
+export async function createPool(user, displayName, { name, edition, points, mode, locksAt, friendsOnly = false }) {
   const poolRef = F.doc(col("pools"));
   const invite = inviteCode();
   const batch = F.writeBatch(db);
@@ -284,9 +284,10 @@ export async function createPool(user, displayName, { name, edition, points, mod
     locksAt: F.Timestamp.fromDate(locksAt),
     closed: {},
     invite,
+    friendsOnly,
     createdAt: F.serverTimestamp(),
   });
-  batch.set(ref("poolInvites", invite), { pool: poolRef.id, name, ownerName: displayName, edition });
+  batch.set(ref("poolInvites", invite), { pool: poolRef.id, name, ownerName: displayName, edition, friendsOnly });
   batch.set(ref("pools", poolRef.id, "members", user.uid), { displayName, code: invite, picked: 0, joinedAt: F.serverTimestamp() });
   batch.set(ref("users", user.uid, "pools", poolRef.id), { name, edition, joinedAt: F.serverTimestamp() });
   await batch.commit();
@@ -349,8 +350,9 @@ export function closeCategories(poolId, cats) {
   return F.updateDoc(ref("pools", poolId), ...pairs);
 }
 
-export function updatePool(poolId, { name, points, mode, locksAt }) {
+export function updatePool(poolId, { name, points, mode, locksAt, friendsOnly }) {
   const changes = {};
+  if (friendsOnly !== undefined) changes.friendsOnly = friendsOnly;
   if (name !== undefined) changes.name = name;
   if (points !== undefined) changes.points = points;
   if (mode !== undefined) changes.mode = mode;
@@ -358,14 +360,15 @@ export function updatePool(poolId, { name, points, mode, locksAt }) {
   return F.updateDoc(ref("pools", poolId), changes);
 }
 
-export const updateInvite = (code, { name, ownerName }) => F.updateDoc(ref("poolInvites", code), { name, ownerName });
+export const updateInvite = (code, { name, ownerName, friendsOnly }) =>
+  F.updateDoc(ref("poolInvites", code), { name, ownerName, friendsOnly: Boolean(friendsOnly) });
 
 // A new invite link; the old one stops working.
 export async function replaceInvite(pool, ownerName) {
   const invite = inviteCode();
   const batch = F.writeBatch(db);
   batch.delete(ref("poolInvites", pool.invite));
-  batch.set(ref("poolInvites", invite), { pool: pool.id, name: pool.name, ownerName, edition: pool.edition });
+  batch.set(ref("poolInvites", invite), { pool: pool.id, name: pool.name, ownerName, edition: pool.edition, friendsOnly: Boolean(pool.friendsOnly) });
   batch.update(ref("pools", pool.id), { invite });
   await batch.commit();
   return invite;

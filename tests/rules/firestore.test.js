@@ -265,6 +265,13 @@ describe("watch party pools", () => {
     await assertFails(setDoc(doc(as(MALLORY), "pools/p1/members/mallory"), member("Mallory", { picked: 5 })));
     await assertFails(setDoc(doc(as(MALLORY), "users/mallory/pools/p1"), { name: "x", edition: 99, joinedAt: serverTimestamp() }));
   });
+  test("friends-only pools take the organizer's friends only", async () => {
+    await assertSucceeds(create(as(ALICE), { friendsOnly: true }, { friendsOnly: true }));
+    await assertFails(join(as(MALLORY), MALLORY));
+    await makeFriends(ALICE, BOB);
+    await assertSucceeds(join(as(BOB), BOB));
+    await assertFails(create(as(ALICE), { friendsOnly: "yes" }));
+  });
   test("a replaced invite stops working", async () => {
     await seedPool({ invite: "a-brand-new-invite-code-xyz" });
     await assertFails(join(as(MALLORY), MALLORY));

@@ -70,6 +70,7 @@ export async function renderPools() {
               : ""}</p>
           <label class="field">Pool name<input name="name" maxlength="60" required value="${esc(`${myName()}'s Oscar party`)}"></label>
           ${modeChoices("live")}
+          ${friendsOnlyChoice(false)}
           <p class="muted small">Points per category start at sensible defaults (Best Picture is worth the most); you can change them after creating the pool.</p>
           <button class="btn primary">Create pool</button>
           <p class="form-status" id="create-status" role="status"></p>
@@ -94,6 +95,7 @@ export async function renderPools() {
           points,
           mode: form.elements.mode.value,
           locksAt: ceremonyTime(next),
+          friendsOnly: form.elements.friendsOnly.checked,
         });
         myPools = null;
         toast("Pool created. Share the invite link!");
@@ -137,6 +139,11 @@ function modeChoices(mode, disabled = false) {
   </fieldset>`;
 }
 
+function friendsOnlyChoice(on) {
+  return `<label class="choice"><input type="checkbox" name="friendsOnly" ${on ? "checked" : ""}>
+    Friends only <span class="muted">— only your friends on Nominated can join with the link</span></label>`;
+}
+
 // ---------- #/join/{code} ----------
 
 export async function renderJoin(code) {
@@ -166,6 +173,7 @@ export async function renderJoin(code) {
     <div class="page-head"><div><h1>Join “${esc(invite.name)}”</h1>
       <p class="muted">${esc(invite.ownerName)} invited you to their pool for the ${editionName(invite.edition)}.</p></div></div>
     <section class="panel join-panel">
+      ${invite.friendsOnly ? `<p><strong>This pool is friends only.</strong> You can join if you and ${esc(invite.ownerName)} are friends on Nominated.</p>` : ""}
       <p>You'll pick who you think will win each category. Others in the pool see your name and,
         once the show starts, your picks. They don't see your email or your film lists.</p>
       <button class="btn primary" id="join-btn">Join as ${esc(myName())}</button>
@@ -180,7 +188,9 @@ export async function renderJoin(code) {
       location.hash = `#/pool/${invite.pool}`;
     } catch (err) {
       console.error(err);
-      $("#join-status").textContent = "Couldn't join. The link may have been replaced; ask the organizer for a new one.";
+      $("#join-status").textContent = invite.friendsOnly
+        ? `Couldn't join. This pool is friends only: ask ${invite.ownerName} to add you as a friend first (Friends page), then try again.`
+        : "Couldn't join. The link may have been replaced; ask the organizer for a new one.";
       $("#join-status").classList.add("error");
       e.target.disabled = false;
     }
@@ -202,7 +212,12 @@ async function loadPool(id, force) {
 }
 
 // Loaded before the show started, so everyone else's picks (visible now) are missing.
-const missedReveal = (hit) => hit.data.pool.locksAt && hit.at < hit.data.pool.locksAt.getTime() && Date.now() >= hit.data.pool.locksAt.getTime();
+// (The schedule counts too: the organizer's app may have moved the start time since.)
+function missedReveal(hit) {
+  const { pool } = hit.data;
+  const times = [pool.locksAt, ceremonyTime(scheduleFor(pool.edition))].filter(Boolean).map((d) => d.getTime());
+  return times.some((t) => hit.at < t && Date.now() >= t);
+}
 
 export async function renderPool(id, { force = false } = {}) {
   if (!state.user) {
@@ -452,7 +467,9 @@ function drawInvite({ pool }) {
   const isOwner = pool.owner === state.user.uid;
   el.innerHTML = `
     <h2>Invite people</h2>
-    <p class="muted small">Anyone with this link can join. They don't need to be your friends on Nominated, just signed in.</p>
+    <p class="muted small">${pool.friendsOnly
+      ? `Friends only: people with this link can join if they're friends with ${pool.owner === state.user.uid ? "you" : "the organizer"} on Nominated.`
+      : "Anyone with this link can join. They don't need to be your friends on Nominated, just signed in."}</p>
     <div class="invite-row">
       <input readonly value="${esc(inviteUrl(pool.invite))}" aria-label="Invite link" id="invite-link">
       <button class="btn small primary" id="invite-copy">Copy</button>
@@ -520,6 +537,7 @@ function drawSettings(data) {
     <form id="pool-settings" class="pool-form">
       <label class="field">Pool name<input name="name" maxlength="60" required value="${esc(pool.name)}"></label>
       ${modeChoices(pool.mode, started)}
+      ${friendsOnlyChoice(pool.friendsOnly)}
       <fieldset class="points" ${lock}>
         <legend class="field">Points per category</legend>
         ${started ? `<p class="muted small">Points are fixed now that the show has started.</p>` : ""}
@@ -551,7 +569,7 @@ function drawSettings(data) {
     const status = $("#settings-status");
     const name = form.elements.name.value.trim().slice(0, 60);
     if (!name) return;
-    const changes = { name };
+    const changes = { name, friendsOnly: form.elements.friendsOnly.checked };
     if (!started) {
       changes.mode = form.elements.mode.value;
       changes.points = { ...pool.points };
@@ -563,11 +581,11 @@ function drawSettings(data) {
     btn.disabled = true;
     try {
       await fb.updatePool(pool.id, changes);
+      if (name !== pool.name || changes.friendsOnly !== Boolean(pool.friendsOnly)) {
+        await fb.updateInvite(pool.invite, { name, ownerName: myName(), friendsOnly: changes.friendsOnly });
+      }
       if (name !== pool.name) {
-        await Promise.all([
-          fb.updateInvite(pool.invite, { name, ownerName: myName() }),
-          fb.renamePoolLink(state.user.uid, pool.id, name),
-        ]);
+        await fb.renamePoolLink(state.user.uid, pool.id, name);
         myPools = null;
       }
       Object.assign(pool, changes);
