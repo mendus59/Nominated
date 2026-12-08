@@ -11,22 +11,32 @@ import { firebaseConfig } from "./firebase-config.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/11.0.2";
 
-export const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+// True when accounts can be used. Turned off if the config is empty or the SDK fails to load.
+export let isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+// True when a config exists but the SDK couldn't load (e.g. an ad blocker or network filter
+// blocks gstatic.com). Browsing still works; only accounts are turned off.
+export let unavailable = false;
 
 let auth, db, A, F;
 let pendingSignup = null; // lets onAuth wait until a new account's profile is written
 
 if (isConfigured) {
-  const [{ initializeApp }, authMod, fsMod] = await Promise.all([
-    import(`${SDK}/firebase-app.js`),
-    import(`${SDK}/firebase-auth.js`),
-    import(`${SDK}/firebase-firestore.js`),
-  ]);
-  A = authMod;
-  F = fsMod;
-  const app = initializeApp(firebaseConfig);
-  auth = A.getAuth(app);
-  db = F.getFirestore(app);
+  try {
+    const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+      import(`${SDK}/firebase-app.js`),
+      import(`${SDK}/firebase-auth.js`),
+      import(`${SDK}/firebase-firestore.js`),
+    ]);
+    A = authMod;
+    F = fsMod;
+    const app = initializeApp(firebaseConfig);
+    auth = A.getAuth(app);
+    db = F.getFirestore(app);
+  } catch (err) {
+    console.warn("Firebase couldn't load; accounts are turned off", err);
+    isConfigured = false;
+    unavailable = true;
+  }
 }
 
 const ref = (...path) => F.doc(db, ...path);
