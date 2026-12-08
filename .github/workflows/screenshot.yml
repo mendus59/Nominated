@@ -24,4 +24,4 @@ jobs:
     permissions:
       contents: write
     with:
-      url: https://patmendus.com/academy_award_tracker/
+      url: https://patmendus.com/Nominated/

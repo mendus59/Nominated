@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime
 
-USER_AGENT = "nominated-film-tracker/1.0 (https://github.com/mendus59/academy_award_tracker)"
+USER_AGENT = "nominated-film-tracker/1.0 (https://github.com/mendus59/Nominated)"
 API = "https://en.wikipedia.org/w/api.php"
 
 

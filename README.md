@@ -114,7 +114,7 @@ Deployment is automated by two workflows in [`.github/workflows/`](.github/workf
 ### One-time setup
 
 1. **Turn on Pages via Actions:** on GitHub go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
-2. Push to `main`. Watch the run in the **Actions** tab. When it finishes, the site is live at **https://patmendus.com/academy_award_tracker/**.
+2. Push to `main`. Watch the run in the **Actions** tab. When it finishes, the site is live at **https://patmendus.com/Nominated/**.
 3. *(Optional)* **Deploy Firestore rules automatically.** Until this is set up, the rules workflow skips itself with a notice, and you publish rules by hand in the Firebase console.
    1. In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts?project=academy-award-tracker), create a service account (e.g. `github-rules-deployer`). Give it the **Firebase Rules Admin** and **Service Usage Consumer** roles.
    2. Open the service account → **Keys → Add key → Create new key → JSON**, which downloads a file.
