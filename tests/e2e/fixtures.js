@@ -21,6 +21,10 @@ export async function preparePage(page) {
   await page.route(/fonts\.googleapis\.com|fonts\.gstatic\.com|gc\.zgo\.at|image\.tmdb\.org/, (route) => route.abort());
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
+  // Anything the Content-Security-Policy blocks (other than the requests aborted above).
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && /Content Security Policy/i.test(msg.text())) errors.push(msg.text());
+  });
   return errors;
 }
 

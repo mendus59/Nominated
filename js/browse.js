@@ -20,7 +20,7 @@ export function renderBrowse() {
       <button class="btn ghost-light" data-action="random">🎲 Pick a random film</button>
     </div>
 
-    <form class="filters" id="filters" onsubmit="return false">
+    <form class="filters" id="filters">
       <label class="field search">Search
         <input type="search" name="q" placeholder="Film title, actor, director, song…" value="${esc(f.q)}" autocomplete="off">
       </label>
@@ -38,6 +38,7 @@ export function renderBrowse() {
     <div class="load-more" id="load-more"></div>`;
 
   const form = $("#filters");
+  form.addEventListener("submit", (e) => e.preventDefault());
   for (const name of ["result", "status", "sort"]) form.elements[name].value = f[name];
   const pickerChanged = (name) => (values) => {
     state.filters[name] = values;
