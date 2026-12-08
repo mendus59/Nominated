@@ -11,6 +11,7 @@ Track every Academy Award–nominated film you've seen.
 - See your progress through each award category's winners, with a shortcut to the ones you've missed.
 - Import your watched films, ratings and reviews from a Letterboxd export, and download a CSV to import back into Letterboxd.
 - Add friends to compare lists and find a film neither of you has seen.
+- Install it as an app on your phone or computer, and browse every film offline.
 <!-- site-summary:end -->
 
 <!-- site-screenshot: docs/screenshot.jpg -->
@@ -23,6 +24,7 @@ Track every Academy Award–nominated film you've seen, rate and review them, an
 - **Two layouts.** Cards show details and award tags. Compact shows one line per film, grouped under a header for each award year when sorted by year.
 - **Accounts** (Google or email/password). Mark films as seen, rate them 1–5 stars, and write short reviews of up to 500 characters. You can delete your account and everything stored with it from Settings.
 - **Progress.** My Movies shows how many winners and nominees you've seen in every award category, with a link to the winners you haven't seen yet. Friends' profiles show theirs.
+- **Offline and installable.** After one visit the site opens and browses offline, and browsers offer to install it as an app. Signing in and saving need a connection. See `sw.js`: every request is network-first, so online visitors always get the latest data.
 - **Settings.** Each user can save a default search (e.g. Best Picture winners only, oldest first) and a default layout. These apply whenever they open the site, on any device.
 - **Letterboxd.** In Settings, import a Letterboxd data export (the ZIP or its CSVs) to mark nominated films as seen and bring in ratings and reviews, or download your list as a CSV for Letterboxd's importer. See [Letterboxd import and export](#letterboxd-import-and-export).
 - **Friends.** Add a friend by email. The request appears as a *Pending Request* you can cancel. If the email belongs to an account, that person gets a 🔔 notification and can **Accept** or **Cancel** it. The app never reveals whether an email has an account. Friends can see each other's seen films, ratings and reviews, and compare lists: films you've *both* seen, films *neither* of you has seen ("pick a film together"), and so on.
@@ -53,6 +55,8 @@ js/live.js              Upcoming-awards banner and live updates on announcement 
 js/firebase.js          Firebase Auth + Firestore calls
 js/letterboxd.js        Letterboxd import (export ZIP/CSV) and export (Letterboxd import CSV)
 js/firebase-config.js   ← your Firebase project settings go here
+sw.js                   Service worker: offline browsing (add new js/ modules to its PRECACHE list)
+manifest.webmanifest    App name and icons for installing (icons/)
 data/movies.json        Generated film and nomination data
 scripts/build_movies.py Regenerates data/movies.json
 scripts/fetch_tmdb.py   Adds TMDB posters + synopses (cached in scripts/posters.json, scripts/synopses.json)
