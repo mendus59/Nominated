@@ -124,7 +124,7 @@ def lookup(imdb_id: str) -> dict:
             return {"poster": poster, "overview": overview}
         except urllib.error.HTTPError as err:
             if err.code == 401:
-                raise SystemExit("TMDB rejected the key (401). Check TMDB_READ_ACCESS_TOKEN / TMDB_API_KEY.")
+                raise SystemExit("TMDB rejected the key (401). Check TMDB_READ_ACCESS_TOKEN / TMDB_API_KEY.") from None
             if err.code == 404:
                 return {"poster": None, "overview": None}
             if err.code == 429 or err.code >= 500:

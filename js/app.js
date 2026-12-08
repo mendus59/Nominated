@@ -975,7 +975,9 @@ view.addEventListener("click", (e) => {
     state.layout = actionEl.dataset.layout;
     try {
       localStorage.setItem(LAYOUT_KEY, state.layout);
-    } catch {}
+    } catch {
+      // Storage can be unavailable (private mode); the layout just won't persist.
+    }
     state.shown = pageSize();
     renderList();
   } else if (action === "toggle-seen" && card) {

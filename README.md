@@ -92,6 +92,18 @@ Deployment is automated by two workflows in [`.github/workflows/`](.github/workf
 
 You can re-run either workflow at any time from the Actions tab (**Run workflow**).
 
+## Lint
+
+The site has no build step; `package.json` holds dev tooling only.
+
+```bash
+npm install
+npx eslint .                 # JavaScript
+pipx run ruff check scripts  # Python (or: pip install ruff && ruff check scripts)
+```
+
+The `Checks` workflow runs both on every pull request. Actions are pinned to commit SHAs, and Dependabot proposes updates monthly.
+
 ## Run locally
 
 The app uses ES modules and `fetch`, so it must be served over HTTP rather than opened as a file:
