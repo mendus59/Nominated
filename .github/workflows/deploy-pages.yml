@@ -28,7 +28,7 @@ jobs:
         # Only publish what the browser needs (not scripts/, rules, README, etc.).
         run: |
           mkdir _site
-          cp -r index.html .nojekyll css js data _site/
+          cp -r index.html .nojekyll manifest.webmanifest sw.js icons css js data _site/
 
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 

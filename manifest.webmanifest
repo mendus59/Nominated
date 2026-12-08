@@ -1,0 +1,15 @@
+{
+  "name": "Nominated · Film Tracker",
+  "short_name": "Nominated",
+  "description": "Track every Academy Award–nominated film you've seen.",
+  "start_url": "./#/browse",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2c2c31",
+  "theme_color": "#2c2c31",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
