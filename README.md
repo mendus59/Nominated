@@ -60,6 +60,7 @@ firebase.json           Firebase CLI config (points at firestore.rules)
 5. **Create the database:** Build → **Firestore Database** → Create database → choose a location → start in **production mode**.
 6. **Publish the security rules:** in Firestore → **Rules**, replace the contents with [`firestore.rules`](firestore.rules) and click **Publish**.
    Or, with the Firebase CLI: `firebase deploy --only firestore:rules`, or automatically through GitHub Actions (see below).
+   `tests/rules/firestore.test.js` checks every rule below on the emulator (`npm run test:rules`), and runs on every pull request.
 
 The rules make sure that:
 - only you can change your own seen list, ratings and reviews;
@@ -67,7 +68,8 @@ The rules make sure that:
 - your settings are private to you;
 - a friendship can only be created by the person accepting a pending friend request;
 - friend requests are addressed to an email and can only be seen by the sender and by an account that has **verified** that email. Sending a request never reveals whether the email has an account, and there is no user search or directory;
-- profiles (name and photo) can be read one at a time by id but not listed, and photos must be Google profile images.
+- profiles (name and photo) can be read one at a time by id but not listed, and photos must be Google profile images;
+- timestamps (`updatedAt`, `since`, `createdAt`) are always the server's time, so they can't be backdated.
 
 Email/password users get a verification email at sign-up and must click it before sending or receiving friend requests; Google accounts are verified already. Firebase sends the email using its default template, which you can customise under **Authentication → Templates**.
 
@@ -102,6 +104,7 @@ npx eslint .                 # JavaScript
 pipx run ruff check scripts tests  # Python (or: pip install ruff)
 python -m unittest discover -s tests   # offline tests: Wikipedia parser and automation timing
 python tests/live_check.py             # live: scrape the last two ceremonies and compare with movies.json
+npm run test:rules                     # Firestore security rules on the emulator (needs Java 21)
 ```
 
 `tests/live_check.py` also runs weekly and on scraper changes (the `Scraper live check` workflow), so a Wikipedia layout change shows up before nominations morning.
