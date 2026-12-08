@@ -33,7 +33,21 @@ It's a static site (plain HTML/CSS/JS with no build step) hosted on **GitHub Pag
 .env.example            Template for the git-ignored .env (TMDB token)
 index.html              App shell
 css/styles.css          Styles (light and dark mode)
-js/app.js               UI: browse, filters, movie details, friends, profiles
+js/app.js               Entry point: loads data, starts the router and auth
+js/state.js             App state, default filters, sort options
+js/util.js              DOM and formatting helpers
+js/data.js              Loads movies.json, schedule.json and synopses
+js/filters.js           Filtering, sorting and the shared filter controls
+js/router.js            Hash routes (#/browse, #/friends, #/me, #/settings, #/user/…)
+js/header.js            Header: sign-in button, avatar, request badge
+js/browse.js            Browse page: cards and compact lists, friend comparison
+js/details.js           Film details dialog: seen, rating, review, friends' takes
+js/auth-modal.js        Sign-in and sign-up dialog
+js/friends.js           Friends page: requests, friend list
+js/profiles.js          My Movies and friend profile pages
+js/settings.js          Settings page
+js/session.js           Reacts to sign-in/out and keeps live Firestore data in state
+js/live.js              Upcoming-awards banner and live updates on announcement days
 js/firebase.js          Firebase Auth + Firestore calls
 js/letterboxd.js        Letterboxd import (export ZIP/CSV) and export (Letterboxd import CSV)
 js/firebase-config.js   ← your Firebase project settings go here
