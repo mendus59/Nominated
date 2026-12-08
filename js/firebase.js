@@ -161,7 +161,8 @@ export async function getMovieEntry(uid, movieId) {
   return snap.exists() ? snap.data() : null;
 }
 
-// Saves {seen, rating, review}; removes the doc when nothing is left to track.
+// Saves {seen, rating, review, want}; removes the doc when nothing is left to track.
+// `want` (on the want-to-see list) is only stored while true, and seeing a film clears it.
 export function saveMovieEntry(uid, movieId, entry) {
   const docRef = ref("users", uid, "movies", movieId);
   const clean = {
@@ -169,8 +170,9 @@ export function saveMovieEntry(uid, movieId, entry) {
     rating: Math.max(0, Math.min(5, Math.round(entry.rating || 0))),
     review: (entry.review || "").trim().slice(0, 500),
   };
-  if (!clean.seen && !clean.rating && !clean.review) return F.deleteDoc(docRef);
-  return F.setDoc(docRef, { ...clean, updatedAt: F.serverTimestamp() });
+  const want = Boolean(entry.want) && !clean.seen;
+  if (!clean.seen && !clean.rating && !clean.review && !want) return F.deleteDoc(docRef);
+  return F.setDoc(docRef, { ...clean, ...(want ? { want: true } : {}), updatedAt: F.serverTimestamp() });
 }
 
 // Writes many entries at once (Letterboxd import), in batches under Firestore's 500 limit.

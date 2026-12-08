@@ -520,3 +520,8 @@ textarea { width: 100%; resize: vertical; min-height: 84px; }
   .progress-row { grid-template-columns: 1fr; gap: 4px; }
   .progress-count, .progress-action { text-align: left; white-space: normal; font-size: 0.85rem; }
 }
+
+/* Want-to-see list */
+.want-mark { display: inline-block; font-size: 0.78rem; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+.want-list { margin-top: 18px; }
+.want-list h2 { margin-top: 0; }

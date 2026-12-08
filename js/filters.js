@@ -23,7 +23,7 @@ export function sanitizeFilters(raw = {}) {
   if (year(raw.from || "")) clean.from = year(raw.from);
   if (year(raw.to || "")) clean.to = year(raw.to);
   if (["won", "lost"].includes(raw.result)) clean.result = raw.result;
-  if (["seen", "unseen"].includes(raw.status)) clean.status = raw.status;
+  if (["seen", "unseen", "want"].includes(raw.status)) clean.status = raw.status;
   if (SORTS.some(([v]) => v === raw.sort) && raw.sort !== "friend-rating") clean.sort = raw.sort;
   return clean;
 }
@@ -212,7 +212,8 @@ export const RESULT_OPTIONS = `
 export const STATUS_OPTIONS = `
   <option value="all">All films</option>
   <option value="seen">Seen it</option>
-  <option value="unseen">Haven't seen</option>`;
+  <option value="unseen">Haven't seen</option>
+  <option value="want">Want to see</option>`;
 
 export function sortOptions({ includeFriend }) {
   return SORTS.filter(([v]) => includeFriend || v !== "friend-rating")
@@ -281,6 +282,7 @@ export function filteredMovies() {
       const iSaw = hasSeen(state.mine, m.id);
       if (f.status === "seen" && !iSaw) return false;
       if (f.status === "unseen" && iSaw) return false;
+      if (f.status === "want" && !state.mine.get(m.id)?.want) return false;
       if (friendMaps.length) {
         const seenBy = friendMaps.filter((fm) => hasSeen(fm, m.id)).length;
         if (f.overlap === "neither" && (iSaw || seenBy)) return false; // none of us

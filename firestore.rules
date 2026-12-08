@@ -49,7 +49,8 @@ service cloud.firestore {
         allow delete: if isUser(uid);
         allow create, update: if isUser(uid)
           && movieId.matches('tt[0-9]+')
-          && request.resource.data.keys().hasOnly(['seen', 'rating', 'review', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['seen', 'rating', 'review', 'want', 'updatedAt'])
+          && (!('want' in request.resource.data) || request.resource.data.want is bool)
           && stampedNow('updatedAt')
           && request.resource.data.seen is bool
           && request.resource.data.rating is int

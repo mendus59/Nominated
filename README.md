@@ -7,7 +7,7 @@
 Track every Academy Award–nominated film you've seen.
 
 - All 5,264 nominated films and 10,876 nominations since the 1st Academy Awards, with filters by person, category, genre and year.
-- Mark films seen, rate and review them, and save a default search.
+- Mark films seen, rate and review them, keep a want-to-see list, and save a default search.
 - See your progress through each award category's winners, with a shortcut to the ones you've missed.
 - Import your watched films, ratings and reviews from a Letterboxd export, and download a CSV to import back into Letterboxd.
 - Add friends to compare lists and find a film neither of you has seen.
@@ -23,6 +23,7 @@ Track every Academy Award–nominated film you've seen, rate and review them, an
 - **Browse and filter** by title or person (actor, director, songwriter), award category, genre, award year range, and winner or nominee. Pick any number of categories and genres: within each filter it's "any of", and filters combine with each other. When categories are selected, only wins in those categories are highlighted in gold. Sort by year, title, award category, genre, number of nominations or wins, runtime, or rating.
 - **Two layouts.** Cards show details and award tags. Compact shows one line per film, grouped under a header for each award year when sorted by year.
 - **Accounts** (Google or email/password). Mark films as seen, rate them 1–5 stars, and write short reviews of up to 500 characters. You can delete your account and everything stored with it from Settings.
+- **Want to see.** Add films to a want-to-see list from their details. Browse can show just that list (*My status → Want to see*), My Movies lists it, and marking a film seen takes it off.
 - **Progress.** My Movies shows how many winners and nominees you've seen in every award category, with a link to the winners you haven't seen yet. Friends' profiles show theirs.
 - **Offline and installable.** After one visit the site opens and browses offline, and browsers offer to install it as an app. Signing in and saving need a connection. See `sw.js`: every request is network-first, so online visitors always get the latest data.
 - **Settings.** Each user can save a default search (e.g. Best Picture winners only, oldest first) and a default layout. These apply whenever they open the site, on any device.
@@ -267,7 +268,7 @@ Letterboxd's API is by application only and has no public write access, so sync 
 | Path | Contents | Who can read |
 |---|---|---|
 | `profiles/{uid}` | `displayName`, `nameLower`, `photoURL` | any signed-in user, one at a time by id (not listable) |
-| `users/{uid}/movies/{imdbId}` | `seen`, `rating` (0–5), `review` (≤500 chars), `updatedAt` | the user and their friends |
+| `users/{uid}/movies/{imdbId}` | `seen`, `rating` (0–5), `review` (≤500 chars), `want` (on the want-to-see list; stored only while true), `updatedAt` | the user and their friends |
 | `users/{uid}/friends/{friendUid}` | `since` | the two friends |
 | `users/{uid}/settings/prefs` | `filters` (default category, genre, result, years, status, sort), `layout` (`cards`/`compact`) | the user only |
 | `friendRequests/{fromUid}_{toEmail}` | `from`, `fromEmail`, `toEmail`, `createdAt` | the sender, and an account with that verified email |

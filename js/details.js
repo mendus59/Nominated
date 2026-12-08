@@ -169,7 +169,10 @@ function renderMyEntry(m) {
   box.innerHTML = `
     <div class="my-entry">
       <div class="row between">
-        <button class="btn ${entry.seen ? "primary" : ""}" data-entry="seen">${entry.seen ? "✓ I've seen this" : "👁 Mark as seen"}</button>
+        <div class="row">
+          <button class="btn ${entry.seen ? "primary" : ""}" data-entry="seen">${entry.seen ? "✓ I've seen this" : "👁 Mark as seen"}</button>
+          ${entry.seen ? "" : `<button class="btn ${entry.want ? "primary" : ""}" data-entry="want" aria-pressed="${Boolean(entry.want)}">${entry.want ? "🔖 On my want-to-see list" : "🔖 Want to see"}</button>`}
+        </div>
         <div class="star-input" role="radiogroup" aria-label="Your rating">
           ${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-entry="rate" data-value="${n}" class="${n <= entry.rating ? "on" : ""}"
               role="radio" aria-checked="${n === entry.rating}" aria-label="${n} star${n > 1 ? "s" : ""}">★</button>`).join("")}
@@ -199,6 +202,8 @@ function renderMyEntry(m) {
       } else {
         next = { ...latest, seen: !latest.seen };
       }
+    } else if (btn.dataset.entry === "want") {
+      next = { ...latest, want: !latest.want };
     } else if (btn.dataset.entry === "rate") {
       const value = Number(btn.dataset.value);
       next = { ...latest, seen: true, rating: latest.rating === value ? 0 : value };
@@ -207,6 +212,7 @@ function renderMyEntry(m) {
     }
     if (await saveEntry(m.id, next)) {
       if (btn.dataset.entry === "save-review") toast(next.review.trim() ? "Review saved" : "Review removed");
+      if (btn.dataset.entry === "want") toast(next.want ? "Added to your want-to-see list" : "Removed from your want-to-see list");
       const draft = textarea.value;
       renderMyEntry(m);
       if (btn.dataset.entry !== "save-review") {

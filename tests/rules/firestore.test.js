@@ -102,6 +102,12 @@ describe("seen lists", () => {
     await assertFails(setDoc(doc(db, "users/alice/movies/tt1"), movie({ review: "x".repeat(501) })));
     await assertFails(setDoc(doc(db, "users/alice/movies/tt1"), movie({ extra: 1 })));
     await assertFails(setDoc(doc(db, "users/alice/movies/tt1"), movie({ updatedAt: Timestamp.fromMillis(0) })));
+    await assertFails(setDoc(doc(db, "users/alice/movies/tt1"), movie({ want: "yes" })));
+  });
+  test("want-to-see is an optional boolean", async () => {
+    const db = as(ALICE);
+    await assertSucceeds(setDoc(doc(db, "users/alice/movies/tt2"), movie({ seen: false, rating: 0, review: "", want: true })));
+    await assertSucceeds(setDoc(doc(db, "users/alice/movies/tt2"), movie()));
   });
   test("others can't write or delete", async () => {
     await seed((db) => setDoc(doc(db, "users/alice/movies/tt1"), { seen: true, rating: 1, review: "" }));
