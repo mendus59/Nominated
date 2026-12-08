@@ -4,6 +4,8 @@ import { $, esc, plural, toast, view } from "./util.js";
 import { RESULT_OPTIONS, STATUS_OPTIONS, applyDefaults, categoryPicker, genrePicker, sanitizeFilters, sortOptions, yearRange } from "./filters.js";
 import { signedOutPage } from "./profiles.js";
 import { mountLetterboxdPanel } from "./letterboxd.js";
+import { authError } from "./auth-modal.js";
+import { stopUserSubs } from "./session.js";
 
 // ---------- Settings ----------
 
@@ -52,8 +54,10 @@ export function renderSettings() {
         <span class="muted" id="settings-status"></span>
       </div>
     </form>
-    <div id="letterboxd-panel"></div>`;
+    <div id="letterboxd-panel"></div>
+    <div id="delete-account-panel"></div>`;
 
+  renderDeleteAccount($("#delete-account-panel"));
   mountLetterboxdPanel($("#letterboxd-panel"), {
     uid: state.user.uid,
     movies: state.movies,
@@ -104,3 +108,68 @@ export function renderSettings() {
   };
 }
 
+
+// ---------- Delete account ----------
+
+function renderDeleteAccount(el) {
+  el.innerHTML = `
+    <section class="panel danger-zone">
+      <h2>Delete account</h2>
+      <p class="muted" style="margin-top:0">Permanently deletes your account, your seen list, ratings and reviews,
+        your settings, your friendships and any pending friend requests. This can't be undone.</p>
+      <button type="button" class="btn danger" id="delete-start">Delete my account…</button>
+    </section>`;
+  $("#delete-start", el).onclick = () => confirmDelete(el);
+}
+
+function confirmDelete(el) {
+  const usesPassword = fb.signInMethod() === "password";
+  const panel = $(".danger-zone", el);
+  panel.querySelector("#delete-start").remove();
+  panel.insertAdjacentHTML(
+    "beforeend",
+    `<form id="delete-form" class="auth-form">
+      ${usesPassword
+        ? `<label class="field">Your password<input type="password" name="password" required autocomplete="current-password"></label>`
+        : `<p class="muted" style="margin:0">You'll be asked to sign in with Google once more to confirm.</p>`}
+      <label class="field">Type DELETE to confirm<input type="text" name="confirm" required autocomplete="off" pattern="DELETE"></label>
+      <p class="error" id="delete-error" hidden></p>
+      <div class="row">
+        <button type="submit" class="btn primary danger-fill">Permanently delete my account</button>
+        <button type="button" class="btn" id="delete-cancel">Cancel</button>
+      </div>
+    </form>`,
+  );
+  const form = $("#delete-form", panel);
+  const errorEl = $("#delete-error", panel);
+  $("#delete-cancel", panel).onclick = () => renderDeleteAccount(el);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (form.elements.confirm.value !== "DELETE") return;
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    errorEl.hidden = true;
+    try {
+      await fb.reauthenticate(form.elements.password?.value);
+    } catch (err) {
+      errorEl.textContent = authError(err);
+      errorEl.hidden = false;
+      btn.disabled = false;
+      return;
+    }
+    const { uid } = state.user;
+    const requests = [...state.incoming, ...state.outgoing].map((r) => r.id);
+    const friends = [...state.friends];
+    stopUserSubs(); // stop listening before the data disappears
+    try {
+      await fb.deleteAccount(uid, { friends, requests });
+      location.hash = "#/browse";
+      toast("Your account has been deleted");
+    } catch (err) {
+      console.error("Account deletion failed", err);
+      errorEl.textContent = "Something went wrong part way through. Please try again; anything already deleted stays deleted.";
+      errorEl.hidden = false;
+      btn.disabled = false;
+    }
+  };
+}

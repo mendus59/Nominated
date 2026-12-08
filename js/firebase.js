@@ -245,3 +245,40 @@ export function watchFriends(uid, callback) {
     callback(snap.docs.filter((d) => !d.metadata.hasPendingWrites).map((d) => d.id)),
   );
 }
+
+// ---------- Account deletion ----------
+
+// "password" or "google.com": how the signed-in user proves who they are again.
+export const signInMethod = () =>
+  auth.currentUser?.providerData.some((p) => p.providerId === "password") ? "password" : "google.com";
+
+// Firebase only deletes an account after a recent sign-in, so ask for it up front.
+export function reauthenticate(password) {
+  const user = auth.currentUser;
+  if (signInMethod() === "password") {
+    return A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email, password));
+  }
+  return A.reauthenticateWithPopup(user, new A.GoogleAuthProvider());
+}
+
+// Deletes everything the user stored, then the account itself. Call reauthenticate() first.
+// friends: uids; requests: ids of friend requests they sent or received.
+export async function deleteAccount(uid, { friends = [], requests = [] } = {}) {
+  const movies = await F.getDocs(col("users", uid, "movies"));
+  const refs = [
+    ...movies.docs.map((d) => d.ref),
+    ref("users", uid, "settings", "prefs"),
+    ...friends.flatMap((f) => [ref("users", uid, "friends", f), ref("users", f, "friends", uid)]),
+    ...requests.map((id) => ref("friendRequests", id)),
+  ];
+  for (let i = 0; i < refs.length; i += 450) {
+    const batch = F.writeBatch(db);
+    refs.slice(i, i + 450).forEach((r) => batch.delete(r));
+    await batch.commit();
+  }
+  // Older rules (before profile deletes were allowed) still let the owner blank it out.
+  await F.deleteDoc(ref("profiles", uid)).catch(() =>
+    saveProfile(uid, { displayName: "Deleted user", photoURL: "" }),
+  );
+  await A.deleteUser(auth.currentUser);
+}

@@ -10,7 +10,7 @@ import { renderSettings } from "./settings.js";
 
 // ---------- Auth state & live data ----------
 
-function stopUserSubs() {
+export function stopUserSubs() {
   subs.user.forEach((unsub) => unsub());
   subs.user = [];
 }
