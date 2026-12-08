@@ -1005,7 +1005,7 @@ view.addEventListener("keydown", (e) => {
 
 function requireUser() {
   if (state.user) return true;
-  if (!fb.isConfigured) toast("Accounts aren't set up yet — see the README to connect Firebase");
+  if (!fb.isConfigured) toast(accountsOffMessage());
   else openAuth("Sign in to track the films you've seen.");
   return false;
 }
@@ -1548,10 +1548,17 @@ function pickTogether(uid) {
 
 // ---------- My movies & friend profiles ----------
 
+// Why account features are off: Firebase not configured, or its SDK was blocked from loading.
+function accountsOffMessage() {
+  return fb.unavailable
+    ? "Accounts couldn't load. A browser extension or network filter may be blocking Firebase. You can still browse every film."
+    : "Accounts aren't enabled yet. Connect Firebase (see README) to use this page.";
+}
+
 function signedOutPage(title, message) {
   if (!fb.isConfigured) {
     return `<div class="page-head"><h1>${esc(title)}</h1></div>
-      <p class="empty">Accounts aren't enabled yet. Connect Firebase (see README) to use this page.</p>`;
+      <p class="empty">${esc(accountsOffMessage())}</p>`;
   }
   return `<div class="page-head"><h1>${esc(title)}</h1></div>
     <div class="empty"><p>${esc(message)}</p><button class="btn primary" data-action="sign-in">Sign in</button></div>`;
@@ -1939,7 +1946,9 @@ async function checkForUpdates() {
 // ---------- Boot ----------
 
 async function main() {
-  $("#config-notice").hidden = fb.isConfigured;
+  const notice = $("#config-notice");
+  notice.hidden = fb.isConfigured;
+  if (fb.unavailable) notice.textContent = accountsOffMessage();
   try {
     await Promise.all([loadMovies(), loadSchedule()]);
   } catch (err) {
