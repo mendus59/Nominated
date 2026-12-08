@@ -401,7 +401,8 @@ function drawBallot(data) {
     </div>`;
 
   el.querySelectorAll("[data-print]").forEach((btn) => {
-    btn.onclick = () => printBallot({ pool, ballot, picks: btn.dataset.print === "mine" ? picks : null, name: btn.dataset.print === "mine" ? myName() : "" });
+    const mine = btn.dataset.print === "mine";
+    btn.onclick = () => printBallot({ pool, ballot, picks: mine ? draft.picks : null, name: mine ? myName() : "" });
   });
   el.querySelector(".ballot").addEventListener("change", (e) => {
     const input = e.target.closest("input[data-cat]");
