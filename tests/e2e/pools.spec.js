@@ -96,6 +96,7 @@ test("create, join, vote, print and score a watch party pool", async ({ browser 
   // The show starts in a few seconds (the organizer's app moves the lock time to match).
   world.ceremonyAt = new Date(Date.now() + 6_000).toISOString();
   await open(a, "#/pools");
+  await a.reload(); // (only the hash changed, so load the new schedule)
   await a.getByRole("link", { name: "Open" }).click();
   await expect(a.locator("#pool-status")).toContainText("the show starts");
   await a.waitForTimeout(7_000);
