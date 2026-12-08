@@ -195,11 +195,14 @@ const closing = new Set(); // "poolId/category" already sent
 
 async function loadPool(id, force) {
   const hit = cache.get(id);
-  if (!force && hit && Date.now() - hit.at < POOL_TTL) return hit.data;
+  if (!force && hit && Date.now() - hit.at < POOL_TTL && !missedReveal(hit)) return hit.data;
   const data = await fb.getPool(id, state.user.uid);
   if (data) cache.set(id, { data, at: Date.now() });
   return data;
 }
+
+// Loaded before the show started, so everyone else's picks (visible now) are missing.
+const missedReveal = (hit) => hit.data.pool.locksAt && hit.at < hit.data.pool.locksAt.getTime() && Date.now() >= hit.data.pool.locksAt.getTime();
 
 export async function renderPool(id, { force = false } = {}) {
   if (!state.user) {
@@ -258,6 +261,10 @@ export function refreshPool() {
   const { arg } = currentRoute();
   const hit = cache.get(arg);
   if (!hit || !$("#pool-ballot")) return;
+  if (missedReveal(hit)) {
+    renderPool(arg);
+    return;
+  }
   syncPool(hit.data);
   drawStandings(hit.data);
   drawBallot(hit.data);
