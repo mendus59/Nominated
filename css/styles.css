@@ -493,3 +493,13 @@ textarea { width: 100%; resize: vertical; min-height: 84px; }
   .person .actions { flex-basis: 100%; justify-content: start; }
   .page-head.band { padding: 28px 0 24px; }
 }
+
+/* Letterboxd import / export (Settings) */
+#letterboxd-panel { margin-top: 24px; }
+.letterboxd h3 { margin-top: 18px; font-size: 1rem; }
+.letterboxd .steps { margin: 0 0 12px; padding-left: 1.2rem; }
+.letterboxd .steps li { margin: 4px 0; }
+.letterboxd .small-note { font-size: 0.85rem; margin: 8px 0 0; }
+.lb-preview:not(:empty) { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: var(--radius); }
+.lb-preview p { margin: 0 0 8px; }
+.lb-preview p:last-child, .lb-preview .row { margin-bottom: 0; }

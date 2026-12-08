@@ -1,4 +1,5 @@
 import * as fb from "./firebase.js";
+import { mountLetterboxdPanel } from "./letterboxd.js";
 
 const PAGE_SIZE = { cards: 60, compact: 200 };
 const LAYOUT_KEY = "oscarTracker.layout";
@@ -1678,7 +1679,7 @@ function renderUser(uid) {
 
 function renderSettings() {
   if (!state.user) {
-    view.innerHTML = signedOutPage("Settings", "Sign in to save your default filters and view.");
+    view.innerHTML = signedOutPage("Settings", "Sign in to save your default filters and view, and to import from Letterboxd.");
     return;
   }
   const saved = { ...DEFAULT_FILTERS, ...state.settings?.filters };
@@ -1720,7 +1721,19 @@ function renderSettings() {
         <button type="submit" class="btn primary">Save settings</button>
         <span class="muted" id="settings-status"></span>
       </div>
-    </form>`;
+    </form>
+    <div id="letterboxd-panel"></div>`;
+
+  mountLetterboxdPanel($("#letterboxd-panel"), {
+    uid: state.user.uid,
+    movies: state.movies,
+    byId: state.byId,
+    mine: () => state.mine,
+    saveEntries: fb.saveMovieEntries,
+    toast,
+    esc,
+    plural,
+  });
 
   const form = $("#settings-form");
   const pickers = {
