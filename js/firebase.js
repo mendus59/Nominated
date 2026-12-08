@@ -7,7 +7,7 @@
 //   users/{uid}/settings/prefs        { filters, layout, updatedAt }                     owner only
 //   friendRequests/{fromUid}_{toEmail} { from, fromEmail, toEmail, createdAt }          sender + owner of toEmail
 
-import { firebaseConfig } from "./firebase-config.js";
+import { appCheckSiteKey, firebaseConfig } from "./firebase-config.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/11.0.2";
 
@@ -39,6 +39,14 @@ if (isConfigured) {
     if (useEmulators) {
       A.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
       F.connectFirestoreEmulator(db, "127.0.0.1", 8080);
+    } else if (appCheckSiteKey) {
+      // App Check failing to load must not take accounts down with it.
+      try {
+        const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`${SDK}/firebase-app-check.js`);
+        initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+      } catch (err) {
+        console.warn("App Check couldn't start", err);
+      }
     }
   } catch (err) {
     console.warn("Firebase couldn't load; accounts are turned off", err);

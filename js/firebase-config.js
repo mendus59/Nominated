@@ -9,3 +9,9 @@ export const firebaseConfig = {
   appId: "1:187600689518:web:f83d60f1d983f19390897f",
   measurementId: "G-ELMBPVG03R",
 };
+
+// Optional: Firebase App Check with reCAPTCHA Enterprise, which makes Firestore and Auth accept
+// requests only from this site (not from scripts that copied the config above).
+// Paste the site key from Firebase console → App Check → Apps → reCAPTCHA Enterprise.
+// Leave empty to turn App Check off. See README → "App Check".
+export const appCheckSiteKey = "";

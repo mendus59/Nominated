@@ -90,6 +90,18 @@ The rules make sure that:
 
 Email/password users get a verification email at sign-up and must click it before sending or receiving friend requests; Google accounts are verified already. Firebase sends the email using its default template, which you can customise under **Authentication → Templates**.
 
+### App Check (recommended)
+
+The Firebase config is public, so anyone could script requests against your Firestore quota (50,000 free reads a day for the whole project). App Check makes Firebase accept requests only from this site.
+
+1. Firebase console → **App Check** → **Apps** → your web app → **reCAPTCHA Enterprise**. Follow the link to create a key for `patmendus.com` (and `localhost` if you like), and paste the site key into the console.
+2. Put the same site key in `appCheckSiteKey` in [`js/firebase-config.js`](js/firebase-config.js) and deploy.
+3. Watch **App Check → APIs → Cloud Firestore / Authentication** for a few days. Once almost all requests show as verified, click **Enforce** for each.
+
+Also worth setting: Google Cloud console → **Billing → Budgets & alerts**, a small budget with email alerts, in case the project is ever moved off the free plan.
+
+The page's Content-Security-Policy (in `index.html`) already allows reCAPTCHA. If you add another third-party service, add its hosts there too; the browser tests fail on any CSP violation.
+
 ## 2. Publish with GitHub Actions
 
 Deployment is automated by two workflows in [`.github/workflows/`](.github/workflows):
