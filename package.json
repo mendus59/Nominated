@@ -10,7 +10,7 @@
     "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-nominated \"playwright test\""
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.0",
+    "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^5.0.2",
     "@playwright/test": "1.63.0",
     "eslint": "^9.39.0",
