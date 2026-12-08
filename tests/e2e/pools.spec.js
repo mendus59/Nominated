@@ -108,6 +108,7 @@ test("create, join, vote, print and score a watch party pool", async ({ browser 
   await expect(a.locator("#pool-standings li").first()).toContainText("22 pts"); // 15 + 7
   await expect(pick(a, "Best Picture", /One Battle after Another/)).toBeDisabled();
   await b.goto(`/?emulators#/pool/${await a.evaluate(() => location.hash.split("/")[2])}`);
+  await b.reload(); // (an open tab picks up the new schedule and winners on its own within a minute or two)
   await expect(b.locator("fieldset.ballot-cat").first()).toContainText("Picked by");
   await expect(b.locator("fieldset.ballot-cat").first()).toContainText("Alice");
   await expect(b.locator("fieldset.ballot-cat").first()).toContainText("✗ Missed");
