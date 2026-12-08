@@ -101,6 +101,19 @@ function onProgressClick(e) {
   location.hash = "#/browse";
 }
 
+function wantListHtml(map) {
+  const items = [...map]
+    .filter(([id, e]) => e.want && !e.seen && state.byId.has(id))
+    .map(([id]) => state.byId.get(id))
+    .sort((a, b) => a.y - b.y || a.t.localeCompare(b.t));
+  if (!items.length) return "";
+  return `<section class="panel want-list">
+    <h2>Want to see (${items.length})</h2>
+    ${items.map((m) => `<div class="review-item" data-movie="${esc(m.id)}"><strong>${esc(m.t)}</strong> <span class="muted">(${m.y})</span>
+      ${m.wins ? `<span class="win-badge">🏆 ${m.wins === 1 ? "Winner" : `${m.wins} wins`}</span>` : ""}</div>`).join("")}
+  </section>`;
+}
+
 function reviewListHtml(map, emptyText) {
   const items = [...map]
     .filter(([id, e]) => e.seen && state.byId.has(id))
@@ -132,6 +145,7 @@ export function renderMe() {
     </div>
     ${statsHtml(state.mine)}
     ${progressHtml(state.mine, { links: true })}
+    ${wantListHtml(state.mine)}
     <section class="panel">
       <h2>Films I've seen</h2>
       ${reviewListHtml(state.mine, `You haven't marked any films yet. <a href="#/browse">Start browsing</a> and tap 👁 on films you've seen.`)}

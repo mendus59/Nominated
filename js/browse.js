@@ -242,7 +242,7 @@ function movieCard(m) {
   const nomBadge = `<span class="nom-badge">${plural(m.n.length, "nomination")}</span>`;
   const meta = [m.y, m.g.join(", "), m.rt ? `${m.rt} min` : "", `${ordinal(m.cer)} Academy Awards`].filter(Boolean).join(" · ");
 
-  const side = ratingMarks(m, mine);
+  const side = ratingMarks(m, mine) + (state.mine.get(m.id)?.want ? `<span class="want-mark" title="On your want-to-see list">🔖 Want to see</span>` : "");
 
   return `
     <article class="movie-card ${seen ? "seen" : ""} ${wins ? "has-win" : ""}" data-id="${m.id}" tabindex="0">
