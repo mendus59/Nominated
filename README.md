@@ -8,6 +8,7 @@ Track every Academy Award–nominated film you've seen.
 
 - All 5,264 nominated films and 10,876 nominations since the 1st Academy Awards, with filters by person, category, genre and year.
 - Mark films seen, rate and review them, and save a default search.
+- See your progress through each award category's winners, with a shortcut to the ones you've missed.
 - Import your watched films, ratings and reviews from a Letterboxd export, and download a CSV to import back into Letterboxd.
 - Add friends to compare lists and find a film neither of you has seen.
 <!-- site-summary:end -->
@@ -21,6 +22,7 @@ Track every Academy Award–nominated film you've seen, rate and review them, an
 - **Browse and filter** by title or person (actor, director, songwriter), award category, genre, award year range, and winner or nominee. Pick any number of categories and genres: within each filter it's "any of", and filters combine with each other. When categories are selected, only wins in those categories are highlighted in gold. Sort by year, title, award category, genre, number of nominations or wins, runtime, or rating.
 - **Two layouts.** Cards show details and award tags. Compact shows one line per film, grouped under a header for each award year when sorted by year.
 - **Accounts** (Google or email/password). Mark films as seen, rate them 1–5 stars, and write short reviews of up to 500 characters. You can delete your account and everything stored with it from Settings.
+- **Progress.** My Movies shows how many winners and nominees you've seen in every award category, with a link to the winners you haven't seen yet. Friends' profiles show theirs.
 - **Settings.** Each user can save a default search (e.g. Best Picture winners only, oldest first) and a default layout. These apply whenever they open the site, on any device.
 - **Letterboxd.** In Settings, import a Letterboxd data export (the ZIP or its CSVs) to mark nominated films as seen and bring in ratings and reviews, or download your list as a CSV for Letterboxd's importer. See [Letterboxd import and export](#letterboxd-import-and-export).
 - **Friends.** Add a friend by email. The request appears as a *Pending Request* you can cancel. If the email belongs to an account, that person gets a 🔔 notification and can **Accept** or **Cancel** it. The app never reveals whether an email has an account. Friends can see each other's seen films, ratings and reviews, and compare lists: films you've *both* seen, films *neither* of you has seen ("pick a film together"), and so on.
