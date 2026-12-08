@@ -105,6 +105,7 @@ pipx run ruff check scripts tests  # Python (or: pip install ruff)
 python -m unittest discover -s tests   # offline tests: Wikipedia parser and automation timing
 python tests/live_check.py             # live: scrape the last two ceremonies and compare with movies.json
 npm run test:rules                     # Firestore security rules on the emulator (needs Java 21)
+npm run test:e2e                       # browser tests against local Firebase emulators (needs Java 21)
 ```
 
 `tests/live_check.py` also runs weekly and on scraper changes (the `Scraper live check` workflow), so a Wikipedia layout change shows up before nominations morning.
@@ -119,6 +120,8 @@ The app uses ES modules and `fetch`, so it must be served over HTTP rather than 
 python -m http.server 8000
 # open http://localhost:8000
 ```
+
+To try account features without touching the real Firebase project, run `npm run emulators` in another terminal and open <http://localhost:8000/?emulators>. Accounts and data then live in the local emulators and disappear when they stop.
 
 Without a Firebase config you can still browse and filter every film. Account features show a notice.
 

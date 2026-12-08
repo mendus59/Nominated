@@ -29,9 +29,17 @@ if (isConfigured) {
     ]);
     A = authMod;
     F = fsMod;
-    const app = initializeApp(firebaseConfig);
+    // Local development and tests: add ?emulators to a localhost URL to use the Firebase
+    // emulators (`npm run emulators`) instead of the real project.
+    const useEmulators =
+      ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("emulators");
+    const app = initializeApp(useEmulators ? { ...firebaseConfig, projectId: "demo-nominated" } : firebaseConfig);
     auth = A.getAuth(app);
     db = F.getFirestore(app);
+    if (useEmulators) {
+      A.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+      F.connectFirestoreEmulator(db, "127.0.0.1", 8080);
+    }
   } catch (err) {
     console.warn("Firebase couldn't load; accounts are turned off", err);
     isConfigured = false;

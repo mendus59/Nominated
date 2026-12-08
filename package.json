@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "lint": "eslint .",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-nominated \"node --test --test-reporter=spec tests/rules/*.test.js\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-nominated \"node --test --test-reporter=spec tests/rules/*.test.js\"",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-nominated",
+    "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-nominated \"playwright test\""
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@firebase/rules-unit-testing": "^5.0.2",
+    "@playwright/test": "1.63.0",
     "eslint": "^9.39.0",
     "firebase": "^12.19.0",
     "firebase-tools": "^14.27.0",
