@@ -65,6 +65,10 @@ test("create, join, vote, print and score a watch party pool", async ({ browser 
   await expect(a.locator("#print-sheet li.picked")).toHaveCount(2);
   await a.emulateMedia({ media: "print" });
   expect(pdfPages(await a.pdf({ format: "Letter" })), "Letter pages").toBe(1);
+  // Printing fires "afterprint", which takes the sheet away again; print once more for A4.
+  await a.emulateMedia({ media: "screen" });
+  await a.getByRole("button", { name: "Print my picks" }).click();
+  await a.emulateMedia({ media: "print" });
   expect(pdfPages(await a.pdf({ format: "A4" })), "A4 pages").toBe(1);
   await a.emulateMedia({ media: "screen" });
 
