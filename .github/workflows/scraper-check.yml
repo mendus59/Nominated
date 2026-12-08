@@ -1,0 +1,30 @@
+name: Scraper live check
+
+# Runs the awards scraper against the real Wikipedia articles for the last two ceremonies and
+# compares the result with the curated data, so a Wikipedia layout change is caught before
+# nominations morning. Runs weekly, on changes to the scraper, and on demand.
+on:
+  pull_request:
+    paths: [scripts/**, tests/**, .github/workflows/scraper-check.yml]
+  schedule:
+    - cron: "23 14 * * 1"  # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Download IMDb title list (used for film matching)
+        run: mkdir -p scripts/.cache && curl -fsSL https://datasets.imdbws.com/title.basics.tsv.gz -o scripts/.cache/title.basics.tsv.gz
+      - name: Check the last two ceremonies
+        run: python tests/live_check.py
+        env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}

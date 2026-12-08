@@ -1,0 +1,18 @@
+{{Infobox award event
+| name = 99th Academy Awards
+| date = {{Start date|2027|03|14}}
+}}
+The '''99th Academy Awards''' ceremony will honor films released in 2026.
+
+== Key dates ==
+{| class="wikitable"
+|-
+! Date !! Event
+|-
+| January 21, 2027 || Nominations announced
+|-
+|March 14, 2027
+|Ceremony
+|}
+
+== Nominees ==

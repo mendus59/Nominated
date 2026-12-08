@@ -92,15 +92,19 @@ Deployment is automated by two workflows in [`.github/workflows/`](.github/workf
 
 You can re-run either workflow at any time from the Actions tab (**Run workflow**).
 
-## Lint
+## Lint and tests
 
 The site has no build step; `package.json` holds dev tooling only.
 
 ```bash
 npm install
 npx eslint .                 # JavaScript
-pipx run ruff check scripts  # Python (or: pip install ruff && ruff check scripts)
+pipx run ruff check scripts tests  # Python (or: pip install ruff)
+python -m unittest discover -s tests   # offline tests: Wikipedia parser and automation timing
+python tests/live_check.py             # live: scrape the last two ceremonies and compare with movies.json
 ```
+
+`tests/live_check.py` also runs weekly and on scraper changes (the `Scraper live check` workflow), so a Wikipedia layout change shows up before nominations morning.
 
 The `Checks` workflow runs both on every pull request. Actions are pinned to commit SHAs, and Dependabot proposes updates monthly.
 

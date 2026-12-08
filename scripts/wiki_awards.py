@@ -67,6 +67,11 @@ def expand_templates(text: str) -> str:
             return f"{args[0]} {args[1]}"
         if name in ("sort",) and len(args) >= 2:
             return args[1]
+        if name in ("dts", "start date", "date") and len(args) >= 3 and all(a.isdigit() for a in args[:3]):
+            # {{dts|2027|01|21}} -> "January 21, 2027", so date cells in tables can be read.
+            y, mo, d = (int(a) for a in args[:3])
+            if 1 <= mo <= 12:
+                return f"{MONTHS.split('|')[mo - 1]} {d}, {y}"
         return ""
 
     # Innermost first, so nested templates collapse correctly.
@@ -271,7 +276,8 @@ def parse_key_dates(wikitext: str) -> dict:
     km = re.search(r"^==\s*Key dates\s*==(.*?)(?=^==[^=]|\Z)", text, re.M | re.S)
     if km:
         for row in km.group(1).split("|-"):
-            cells = [plain(c) for c in re.split(r"\n\s*[|!]", "\n" + row) if plain(c)]
+            # Cells start a line with "|" or "!", or share one line separated by "||" / "!!".
+            cells = [plain(c) for c in re.split(r"\n\s*[|!]|\|\||!!", "\n" + row) if plain(c)]
             row_date = next((parse_date(c) for c in cells if parse_date(c)), None)
             event = " ".join(c for c in cells if not parse_date(c)).lower()
             if not row_date:
