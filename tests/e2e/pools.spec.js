@@ -26,6 +26,16 @@ async function fakeData(page, world) {
   });
 }
 
+// The pool's lock time as stored on the server (read with admin rights).
+async function serverLocksAt(poolId) {
+  const res = await fetch(`http://127.0.0.1:8080/v1/projects/demo-nominated/databases/(default)/documents/pools/${poolId}`, {
+    headers: { Authorization: "Bearer owner" },
+  });
+  const doc = await res.json();
+  const t = doc.fields?.locksAt?.timestampValue;
+  return t ? new Date(t).toISOString() : null;
+}
+
 const pdfPages = (pdf) => (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
 const pick = (page, category, nominee) =>
   page.locator("fieldset.ballot-cat", { has: page.locator("legend", { hasText: category }) }).getByLabel(nominee);
@@ -100,6 +110,8 @@ test("create, join, vote, print and score a watch party pool", async ({ browser 
   await a.reload(); // (only the hash changed, so load the new schedule)
   await a.getByRole("link", { name: "Open" }).click();
   await expect(a.locator("#pool-status")).toContainText("the show starts");
+  const poolId = await a.evaluate(() => location.hash.split("/")[2]);
+  await expect.poll(() => serverLocksAt(poolId), { message: "organizer's app moves the lock time" }).toBe(world.ceremonyAt);
   await a.waitForTimeout(Math.max(0, showStart - Date.now()) + 1_000);
 
   // Winners are in: scores, revealed picks, and closed categories.
@@ -109,7 +121,7 @@ test("create, join, vote, print and score a watch party pool", async ({ browser 
   await expect(a.locator("#pool-standings li").first()).toContainText("Alice");
   await expect(a.locator("#pool-standings li").first()).toContainText("22 pts"); // 15 + 7
   await expect(pick(a, "Best Picture", /One Battle after Another/)).toBeDisabled();
-  await b.goto(`/?emulators#/pool/${await a.evaluate(() => location.hash.split("/")[2])}`);
+  await b.goto(`/?emulators#/pool/${poolId}`);
   await b.reload(); // (an open tab picks up the new schedule and winners on its own within a minute or two)
   await expect(b.locator("fieldset.ballot-cat").first()).toContainText("Picked by");
   await expect(b.locator("fieldset.ballot-cat").first()).toContainText("Alice");
