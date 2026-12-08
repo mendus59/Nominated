@@ -128,7 +128,7 @@ def merge_live(rows: list[dict]) -> list[dict]:
         edition, live = live_rows(path)
         if not live:
             continue
-        in_edition = lambda r: r["Ceremony"] == str(edition) and r["Class"] != "Special"  # noqa: E731
+        in_edition = lambda r, e=str(edition): r["Ceremony"] == e and r["Class"] != "Special"  # noqa: E731
         dlu = [r for r in rows if in_edition(r)]
         if not dlu or wins(live) > wins(dlu):
             rows = [r for r in rows if not in_edition(r)] + live

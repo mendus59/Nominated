@@ -1,0 +1,14 @@
+{
+  "name": "nominated",
+  "private": true,
+  "description": "Dev tooling only. The site itself has no build step.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0"
+  }
+}
