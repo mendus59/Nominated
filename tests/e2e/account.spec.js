@@ -34,3 +34,20 @@ test("saved default layout applies on the next visit", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: /Compact/ })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("progress by category links to the winners I haven't seen", async ({ page }) => {
+  await open(page);
+  await signUp(page, { email: uniqueEmail("progress") });
+  await openFilm(page, "Oppenheimer");
+  await page.locator("#modal").getByRole("button", { name: "👁 Mark as seen" }).click();
+  await expect(page.locator("#modal").getByRole("button", { name: "✓ I've seen this" })).toBeVisible();
+  await page.locator("#modal").getByRole("button", { name: "Close" }).click();
+
+  await open(page, "#/me");
+  const row = page.locator(".category-progress .progress-row", { has: page.locator(".progress-label", { hasText: /^Best Picture$/i }) }).first();
+  await expect(row).toContainText(/1\/\d+ winners/);
+  await row.getByRole("link", { name: "Show unseen winners" }).click();
+  await expect(page.locator("#summary")).toBeVisible();
+  await expect(page.locator("#movie-list")).not.toContainText("Oppenheimer");
+  await expect(page.locator("#movie-list .movie-card").first()).toBeVisible();
+});

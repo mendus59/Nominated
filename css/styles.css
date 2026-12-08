@@ -505,3 +505,18 @@ textarea { width: 100%; resize: vertical; min-height: 84px; }
 .lb-preview:not(:empty) { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: var(--radius); }
 .lb-preview p { margin: 0 0 8px; }
 .lb-preview p:last-child, .lb-preview .row { margin-bottom: 0; }
+
+/* Progress by category (My Movies, friend profiles) */
+.category-progress { margin-top: 18px; }
+.category-progress h2 { margin-top: 0; }
+.progress-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(80px, 1fr) 230px 150px; gap: 6px 14px; align-items: center; padding: 7px 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.progress-row .progress { margin-top: 0; height: 6px; }
+.progress-label { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.8rem; }
+.progress-count { color: var(--muted); white-space: nowrap; text-align: right; }
+.progress-action { text-align: right; white-space: nowrap; }
+.category-progress details { margin-top: 10px; }
+.category-progress summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
+@media (max-width: 640px) {
+  .progress-row { grid-template-columns: 1fr; gap: 4px; }
+  .progress-count, .progress-action { text-align: left; white-space: normal; font-size: 0.85rem; }
+}

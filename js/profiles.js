@@ -1,6 +1,6 @@
 import * as fb from "./firebase.js";
-import { state } from "./state.js";
-import { $, avatar, esc, friendName, plural, stars, toast, view } from "./util.js";
+import { DEFAULT_FILTERS, pageSize, state } from "./state.js";
+import { $, avatar, catLabel, esc, friendName, plural, stars, toast, view } from "./util.js";
 import { currentRoute, refresh } from "./router.js";
 import { ensureFriendData } from "./browse.js";
 
@@ -43,6 +43,64 @@ function statsHtml(map) {
   </div>`;
 }
 
+// Winners and nominees seen in each award category. Current categories first; categories the
+// Academy no longer awards are folded away. With `links`, each row can open Browse on the
+// winners not seen yet.
+function progressHtml(map, { links = false } = {}) {
+  const latest = Math.max(...state.movies.flatMap((m) => m.n.map((n) => n.cer)));
+  const rows = new Map(state.categories.map((c) => [c.name, { name: c.name, winners: 0, winnersSeen: 0, films: 0, filmsSeen: 0, current: false }]));
+  for (const m of state.movies) {
+    const seen = map.get(m.id)?.seen;
+    const counted = new Set();
+    for (const n of m.n) {
+      const row = rows.get(n.c);
+      if (!row) continue;
+      if (n.cer === latest) row.current = true;
+      if (n.w && !counted.has(`w:${n.c}`)) {
+        counted.add(`w:${n.c}`);
+        row.winners++;
+        if (seen) row.winnersSeen++;
+      }
+      if (!counted.has(n.c)) {
+        counted.add(n.c);
+        row.films++;
+        if (seen) row.filmsSeen++;
+      }
+    }
+  }
+  const row = (r) => {
+    const pct = r.winners ? Math.round((r.winnersSeen / r.winners) * 100) : 0;
+    const done = r.winners && r.winnersSeen === r.winners;
+    const action = links && r.winners && !done
+      ? `<a href="#/browse" data-progress-cat="${esc(r.name)}">Show unseen winners</a>`
+      : done ? "✓ All winners seen" : "";
+    return `<div class="progress-row">
+      <div class="progress-label">${esc(catLabel(r.name))}</div>
+      <div class="progress" title="${pct}% of winners seen"><span style="width:${pct}%"></span></div>
+      <div class="progress-count">${r.winnersSeen}/${r.winners} winners · ${r.filmsSeen}/${r.films} nominated</div>
+      <div class="progress-action">${action}</div>
+    </div>`;
+  };
+  const all = [...rows.values()].filter((r) => r.films);
+  const current = all.filter((r) => r.current);
+  const retired = all.filter((r) => !r.current);
+  return `<section class="panel category-progress">
+    <h2>Progress by category</h2>
+    ${current.map(row).join("")}
+    ${retired.length ? `<details><summary>Categories no longer awarded (${retired.length})</summary>${retired.map(row).join("")}</details>` : ""}
+  </section>`;
+}
+
+// Progress links: open Browse on the winners of one category the user hasn't seen.
+function onProgressClick(e) {
+  const link = e.target.closest("[data-progress-cat]");
+  if (!link) return;
+  e.preventDefault();
+  state.filters = { ...DEFAULT_FILTERS, category: [`cat:${link.dataset.progressCat}`], result: "won", status: "unseen", sort: "year-asc" };
+  state.shown = pageSize();
+  location.hash = "#/browse";
+}
+
 function reviewListHtml(map, emptyText) {
   const items = [...map]
     .filter(([id, e]) => e.seen && state.byId.has(id))
@@ -73,11 +131,13 @@ export function renderMe() {
       <button class="btn" id="edit-name">Change display name</button>
     </div>
     ${statsHtml(state.mine)}
+    ${progressHtml(state.mine, { links: true })}
     <section class="panel">
       <h2>Films I've seen</h2>
       ${reviewListHtml(state.mine, `You haven't marked any films yet. <a href="#/browse">Start browsing</a> and tap 👁 on films you've seen.`)}
     </section>`;
 
+  $(".category-progress").onclick = onProgressClick;
   $("#edit-name").onclick = async () => {
     const next = prompt("Display name (friends will see this):", name)?.trim();
     if (!next || next === name) return;
@@ -124,6 +184,7 @@ export function renderUser(uid) {
       <button class="btn primary" data-friend-action="pick" data-uid="${esc(uid)}">🍿 Pick a film to watch together</button>
     </div>
     ${statsHtml(theirs)}
+    ${progressHtml(theirs)}
     <section class="panel">
       <h2>Films ${esc(friendName(uid))} has seen</h2>
       ${reviewListHtml(theirs, "They haven't marked any films yet.")}
