@@ -1,0 +1,62 @@
+{{Short description|Award ceremony}}
+{{Infobox award event
+| name = 97th Academy Awards
+| date = {{Start date|2025|03|02}}
+| site = [[Dolby Theatre]]
+}}
+The '''97th Academy Awards''' ceremony honored films released in 2024 in 23 categories.<ref>{{cite web|title=x}}</ref>
+
+== Winners and nominees ==
+<!-- Do not add winners before they are announced -->
+Winners are listed first, highlighted in '''boldface''', and indicated with a double dagger ({{double dagger}}).
+
+=== Awards ===
+{| class="wikitable" role="presentation"
+|-
+| style="vertical-align:top; width:50%;" |
+{{Award category|#EEDD82|[[Academy Award for Best Picture|Best Picture]]}}
+* '''''[[Anora]]''''' – Alex Coco, Samantha Quan and [[Sean Baker]] {{double dagger}}
+* ''[[The Brutalist]]'' – Nick Gordon, Brian Young and [[Brady Corbet]]
+* ''[[A Complete Unknown]]'' – Fred Berger and [[James Mangold]]
+* ''[[Conclave (film)|Conclave]]'' – Tessa Ross and Juliette Howell
+* ''[[Dune: Part Two]]'' – Mary Parent and Cale Boyter
+| style="vertical-align:top; width:50%;" |
+{{Award category|#EEDD82|[[Academy Award for Best Director|Best Director]]}}
+* '''[[Sean Baker]] – ''Anora''''' {{double dagger}}
+* [[Brady Corbet]] – ''The Brutalist''
+* [[James Mangold]] – ''A Complete Unknown''
+* [[Jacques Audiard]] – ''[[Emilia Pérez]]''
+* [[Coralie Fargeat]] – ''[[The Substance]]''
+|-
+| style="vertical-align:top;" |
+{{Award category|#EEDD82|[[Academy Award for Best Actor|Best Actor]]}}
+* '''[[Adrien Brody]] – ''The Brutalist'' as László Tóth''' {{double dagger}}
+* [[Timothée Chalamet]] – ''A Complete Unknown'' as [[Bob Dylan]]
+* [[Colman Domingo]] – ''[[Sing Sing (2023 film)|Sing Sing]]'' as John "Divine G" Whitfield
+* [[Ralph Fiennes]] – ''Conclave'' as Cardinal Thomas Lawrence
+* [[Sebastian Stan]] – ''[[The Apprentice (2024 film)|The Apprentice]]'' as [[Donald Trump]]
+| style="vertical-align:top;" |
+{{Award category|#EEDD82|[[Academy Award for Best Original Song|Best Original Song]]}}
+* '''"[[El Mal]]" from ''Emilia Pérez'' – Music by [[Clément Ducol]] and [[Camille (singer)|Camille]]; Lyrics by Clément Ducol, Camille and Jacques Audiard''' {{double dagger}}
+* "[[The Journey (H.E.R. song)|The Journey]]" from ''[[The Six Triple Eight]]'' – Music and Lyrics by [[Diane Warren]]
+* "Like a Bird" from ''Sing Sing'' – Music and Lyrics by [[Abraham Alexander]] and [[Adrian Quesada]]
+* "Mi Camino" from ''Emilia Pérez'' – Music and Lyrics by Camille and Clément Ducol
+* "Never Too Late" from ''[[Elton John: Never Too Late]]'' – Music and Lyrics by [[Elton John]], [[Brandi Carlile]], [[Andrew Watt (record producer)|Andrew Watt]] and [[Bernie Taupin]]
+|-
+| style="vertical-align:top;" |
+{{Award category|#EEDD82|[[Academy Award for Best International Feature Film|Best International Feature Film]]}}
+* '''''[[I'm Still Here (2024 film)|I'm Still Here]]''''' (Brazil) in Portuguese – Directed by [[Walter Salles]] {{double dagger}}
+* ''[[The Girl with the Needle]]'' (Denmark) in Danish – Directed by [[Magnus von Horn]]
+* ''Emilia Pérez'' (France) in Spanish – Directed by Jacques Audiard
+* ''[[The Seed of the Sacred Fig]]'' (Germany) in Persian – Directed by [[Mohammad Rasoulof]]
+* ''[[Flow (2024 film)|Flow]]'' (Latvia) – Directed by [[Gints Zilbalodis]]
+| style="vertical-align:top;" |
+{{Award category|#EEDD82|[[Academy Award for Best Stunt Design|Best Stunt Design]]}}
+*
+|}
+
+=== Honorary Awards ===
+* [[Quincy Jones]]
+
+== Presenters ==
+* [[Someone]]
