@@ -557,7 +557,6 @@ textarea { width: 100%; resize: vertical; min-height: 84px; }
 .nom-text { display: grid; min-width: 0; }
 .nom-sub { color: var(--muted); font-size: 0.8rem; }
 .voters { color: var(--gold-text); font-size: 0.76rem; }
-.voters::before { content: "Picked by "; color: var(--muted); }
 .ballot-cat.closed .nominee:not(.won):not(:has(input:checked)) { opacity: 0.6; }
 .standings { list-style: none; margin: 8px 0 0; padding: 0; }
 .standings li { display: flex; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); }

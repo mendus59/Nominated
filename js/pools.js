@@ -374,7 +374,7 @@ function nomineeVoters(cat, nominee, data) {
   const names = data.members
     .filter((m) => m.id !== state.user.uid && data.votes.get(m.id)?.[cat.name] === nominee.key)
     .map((m) => esc(m.displayName));
-  return names.length ? `<span class="voters">${names.join(", ")}</span>` : "";
+  return names.length ? `<span class="voters"><span class="muted">Picked by</span> ${names.join(", ")}</span>` : "";
 }
 
 function drawBallot(data) {
