@@ -18,8 +18,10 @@ import {
   setDoc,
   setLogLevel,
   Timestamp,
+  updateDoc,
   where,
   writeBatch,
+  FieldPath,
 } from "firebase/firestore";
 
 // Denied writes are expected here; keep the SDK from logging each one.
@@ -196,5 +198,156 @@ describe("friendships", () => {
     await assertSucceeds(deleteDoc(doc(as(BOB), "users/alice/friends/bob")));
     await assertSucceeds(deleteDoc(doc(as(BOB), "users/bob/friends/alice")));
     await assertFails(getDocs(collection(as(BOB), "users/alice/movies")));
+  });
+});
+
+describe("watch party pools", () => {
+  const CODE = "invite-code-0123456789abcdef";
+  const future = () => Timestamp.fromMillis(Date.now() + 86_400_000);
+  const past = () => Timestamp.fromMillis(Date.now() - 60_000);
+  const pool = (extra = {}) => ({
+    owner: "alice", name: "Oscar party", edition: 99, points: { "BEST PICTURE": 10 }, mode: "live",
+    locksAt: future(), closed: {}, invite: CODE, createdAt: serverTimestamp(), ...extra,
+  });
+  const member = (name, extra = {}) => ({ displayName: name, code: CODE, picked: 0, joinedAt: serverTimestamp(), ...extra });
+
+  // Creates the pool the way the app does: pool, invite, owner's membership and link in one batch.
+  const create = (db, extra = {}, inviteExtra = {}) => {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "pools/p1"), pool(extra));
+    batch.set(doc(db, "poolInvites", CODE), { pool: "p1", name: "Oscar party", ownerName: "Alice", edition: 99, ...inviteExtra });
+    batch.set(doc(db, "pools/p1/members/alice"), member("Alice"));
+    batch.set(doc(db, "users/alice/pools/p1"), { name: "Oscar party", edition: 99, joinedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  const join = (db, who, code = CODE) => {
+    const batch = writeBatch(db);
+    batch.set(doc(db, `pools/p1/members/${who.uid}`), member(who.uid, { code }));
+    batch.set(doc(db, `users/${who.uid}/pools/p1`), { name: "Oscar party", edition: 99, joinedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  // A pool seeded directly, with Alice and Bob as members.
+  const seedPool = (extra = {}) =>
+    seed(async (db) => {
+      await setDoc(doc(db, "pools/p1"), pool({ createdAt: Timestamp.now(), ...extra }));
+      await setDoc(doc(db, "poolInvites", CODE), { pool: "p1", name: "Oscar party", ownerName: "Alice", edition: 99 });
+      await setDoc(doc(db, "pools/p1/members/alice"), member("Alice", { joinedAt: Timestamp.now() }));
+      await setDoc(doc(db, "pools/p1/members/bob"), member("Bob", { joinedAt: Timestamp.now() }));
+    });
+  const vote = (picks) => ({ picks, updatedAt: serverTimestamp() });
+
+  test("anyone signed in can create a pool for themselves", async () => {
+    await assertSucceeds(create(as(ALICE)));
+    await assertSucceeds(getDoc(doc(as(ALICE), "pools/p1")));
+  });
+  test("a pool must be valid and owned by its creator", async () => {
+    await assertFails(create(as(MALLORY)));
+    await assertFails(create(as(ALICE), { mode: "anything" }));
+    await assertFails(create(as(ALICE), { closed: { "BEST PICTURE": true } }));
+    await assertFails(create(as(ALICE), { invite: "short" }));
+    await assertFails(create(as(ALICE), { admin: true }));
+    await assertFails(create(as(ALICE), {}, { pool: "other" }));
+    await assertFails(create(anon()));
+  });
+  test("joining needs the current invite code; then the pool is readable", async () => {
+    await seedPool();
+    await assertFails(getDoc(doc(as(MALLORY), "pools/p1")));
+    await assertSucceeds(getDoc(doc(as(MALLORY), "poolInvites", CODE)));
+    await assertFails(getDocs(collection(as(MALLORY), "poolInvites")));
+    await assertFails(join(as(MALLORY), MALLORY, "guessed-code-0123456789abc"));
+    await assertSucceeds(join(as(MALLORY), MALLORY));
+    await assertSucceeds(getDoc(doc(as(MALLORY), "pools/p1")));
+    await assertSucceeds(getDocs(collection(as(MALLORY), "pools/p1/members")));
+  });
+  test("nobody can add someone else, or join with a head start", async () => {
+    await seedPool();
+    await assertFails(setDoc(doc(as(BOB), "pools/p1/members/mallory"), member("Mallory")));
+    await assertFails(setDoc(doc(as(MALLORY), "pools/p1/members/mallory"), member("Mallory", { picked: 5 })));
+    await assertFails(setDoc(doc(as(MALLORY), "users/mallory/pools/p1"), { name: "x", edition: 99, joinedAt: serverTimestamp() }));
+  });
+  test("friends-only pools take the organizer's friends only", async () => {
+    await assertSucceeds(create(as(ALICE), { friendsOnly: true }, { friendsOnly: true }));
+    await assertFails(join(as(MALLORY), MALLORY));
+    await makeFriends(ALICE, BOB);
+    await assertSucceeds(join(as(BOB), BOB));
+    await assertFails(create(as(ALICE), { friendsOnly: "yes" }));
+  });
+  test("a replaced invite stops working", async () => {
+    await seedPool({ invite: "a-brand-new-invite-code-xyz" });
+    await assertFails(join(as(MALLORY), MALLORY));
+  });
+  test("the organizer can replace the invite link; members can't", async () => {
+    await seedPool();
+    const replace = (db) => {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, "poolInvites", CODE));
+      batch.set(doc(db, "poolInvites/new-invite-code-0123456789"), { pool: "p1", name: "Oscar party", ownerName: "Alice", edition: 99 });
+      batch.update(doc(db, "pools/p1"), { invite: "new-invite-code-0123456789" });
+      return batch.commit();
+    };
+    await assertFails(replace(as(BOB)));
+    await assertSucceeds(replace(as(ALICE)));
+  });
+  test("picks are private until the show starts", async () => {
+    await seedPool();
+    await assertSucceeds(setDoc(doc(as(BOB), "pools/p1/votes/bob"), vote({ "BEST PICTURE": "tt1" })));
+    await assertSucceeds(getDoc(doc(as(BOB), "pools/p1/votes/bob")));
+    await assertFails(getDoc(doc(as(ALICE), "pools/p1/votes/bob")));
+    await assertFails(getDocs(collection(as(ALICE), "pools/p1/votes")));
+    await assertFails(getDoc(doc(as(MALLORY), "pools/p1/votes/bob")));
+  });
+  test("after the show starts, members see everyone's picks", async () => {
+    await seedPool({ locksAt: past() });
+    await seed((db) => setDoc(doc(db, "pools/p1/votes/bob"), { picks: { "BEST PICTURE": "tt1" }, updatedAt: Timestamp.now() }));
+    await assertSucceeds(getDocs(collection(as(ALICE), "pools/p1/votes")));
+    await assertFails(getDocs(collection(as(MALLORY), "pools/p1/votes")));
+  });
+  test("members vote only for themselves, and non-members not at all", async () => {
+    await seedPool();
+    await assertFails(setDoc(doc(as(ALICE), "pools/p1/votes/bob"), vote({ "BEST PICTURE": "tt1" })));
+    await assertFails(setDoc(doc(as(MALLORY), "pools/p1/votes/mallory"), vote({ "BEST PICTURE": "tt1" })));
+    await assertFails(setDoc(doc(as(BOB), "pools/p1/votes/bob"), { picks: {}, updatedAt: Timestamp.fromMillis(0) }));
+  });
+  test("live mode: a closed category can't change, others can", async () => {
+    await seedPool({ locksAt: past(), closed: { "BEST PICTURE": true } });
+    await seed((db) => setDoc(doc(db, "pools/p1/votes/bob"), { picks: { "BEST PICTURE": "tt1", DIRECTING: "tt2" }, updatedAt: Timestamp.now() }));
+    const db = as(BOB);
+    await assertFails(setDoc(doc(db, "pools/p1/votes/bob"), vote({ "BEST PICTURE": "tt9", DIRECTING: "tt2" })));
+    await assertFails(setDoc(doc(db, "pools/p1/votes/bob"), vote({ DIRECTING: "tt2" })));
+    await assertSucceeds(setDoc(doc(db, "pools/p1/votes/bob"), vote({ "BEST PICTURE": "tt1", DIRECTING: "tt3" })));
+  });
+  test("start mode: every pick locks when the show starts", async () => {
+    await seedPool({ mode: "start", locksAt: past() });
+    await assertFails(setDoc(doc(as(BOB), "pools/p1/votes/bob"), vote({ DIRECTING: "tt3" })));
+  });
+  test("members can close categories once the show starts, but never reopen them", async () => {
+    await seedPool();
+    await assertFails(updateDoc(doc(as(BOB), "pools/p1"), new FieldPath("closed", "BEST PICTURE"), true));
+    await seedPool({ locksAt: past(), closed: { DIRECTING: true } });
+    await assertSucceeds(updateDoc(doc(as(BOB), "pools/p1"), new FieldPath("closed", "BEST PICTURE"), true));
+    await assertFails(updateDoc(doc(as(BOB), "pools/p1"), { closed: {} }));
+    await assertFails(updateDoc(doc(as(ALICE), "pools/p1"), { closed: {} }));
+    await assertFails(updateDoc(doc(as(BOB), "pools/p1"), { name: "Mine now" }));
+    await assertFails(updateDoc(doc(as(MALLORY), "pools/p1"), new FieldPath("closed", "SOUND"), true));
+  });
+  test("the organizer sets points before the show, not after", async () => {
+    await seedPool();
+    await assertSucceeds(updateDoc(doc(as(ALICE), "pools/p1"), { points: { "BEST PICTURE": 20 }, mode: "start", name: "Renamed" }));
+    await assertFails(updateDoc(doc(as(ALICE), "pools/p1"), { owner: "bob" }));
+    await seedPool({ locksAt: past() });
+    await assertFails(updateDoc(doc(as(ALICE), "pools/p1"), { points: { "BEST PICTURE": 99 } }));
+    await assertFails(updateDoc(doc(as(ALICE), "pools/p1"), { locksAt: future() }));
+    await assertSucceeds(updateDoc(doc(as(ALICE), "pools/p1"), { name: "After party" }));
+  });
+  test("the organizer can remove members and delete the pool; members can only leave", async () => {
+    await seedPool();
+    await assertFails(deleteDoc(doc(as(BOB), "pools/p1/members/alice")));
+    await assertFails(deleteDoc(doc(as(BOB), "pools/p1")));
+    await assertSucceeds(deleteDoc(doc(as(ALICE), "pools/p1/votes/bob")));
+    await assertSucceeds(deleteDoc(doc(as(ALICE), "pools/p1/members/bob")));
+    await assertFails(getDoc(doc(as(BOB), "pools/p1")));
+    await assertFails(deleteDoc(doc(as(BOB), "poolInvites", CODE)));
+    await assertSucceeds(deleteDoc(doc(as(ALICE), "poolInvites", CODE)));
+    await assertSucceeds(deleteDoc(doc(as(ALICE), "pools/p1")));
   });
 });
