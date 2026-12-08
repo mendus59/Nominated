@@ -6,6 +6,8 @@
 //   users/{uid}/friends/{friendUid}   { since }
 //   users/{uid}/settings/prefs        { filters, layout, updatedAt }                     owner only
 //   friendRequests/{fromUid}_{toEmail} { from, fromEmail, toEmail, createdAt }          sender + owner of toEmail
+//   pools/{poolId} (+ members/{uid}, votes/{uid}), poolInvites/{code}, users/{uid}/pools/{poolId}
+//                                      watch party pools; see firestore.rules
 
 import { appCheckSiteKey, firebaseConfig } from "./firebase-config.js";
 
@@ -256,6 +258,178 @@ export function watchFriends(uid, callback) {
   );
 }
 
+// ---------- Watch party pools ----------
+
+// An unguessable invite code (128 bits, URL-safe), so the link itself is the invitation.
+function inviteCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+const poolData = (snap) => {
+  if (!snap.exists()) return null;
+  const d = snap.data();
+  return { id: snap.id, ...d, locksAt: d.locksAt?.toDate?.() || null };
+};
+
+// Creates a pool with its invite link, and makes the creator its first member.
+export async function createPool(user, displayName, { name, edition, points, mode, locksAt, friendsOnly = false }) {
+  const poolRef = F.doc(col("pools"));
+  const invite = inviteCode();
+  const batch = F.writeBatch(db);
+  batch.set(poolRef, {
+    owner: user.uid,
+    name,
+    edition,
+    points,
+    mode,
+    locksAt: F.Timestamp.fromDate(locksAt),
+    closed: {},
+    invite,
+    friendsOnly,
+    createdAt: F.serverTimestamp(),
+  });
+  batch.set(ref("poolInvites", invite), { pool: poolRef.id, name, ownerName: displayName, edition, friendsOnly });
+  batch.set(ref("pools", poolRef.id, "members", user.uid), { displayName, code: invite, picked: 0, joinedAt: F.serverTimestamp() });
+  batch.set(ref("users", user.uid, "pools", poolRef.id), { name, edition, joinedAt: F.serverTimestamp() });
+  await batch.commit();
+  return poolRef.id;
+}
+
+export async function getInvite(code) {
+  const snap = await F.getDoc(ref("poolInvites", code));
+  return snap.exists() ? { code, ...snap.data() } : null;
+}
+
+export async function joinPool(user, displayName, invite) {
+  const batch = F.writeBatch(db);
+  batch.set(ref("pools", invite.pool, "members", user.uid), { displayName, code: invite.code, picked: 0, joinedAt: F.serverTimestamp() });
+  batch.set(ref("users", user.uid, "pools", invite.pool), { name: invite.name, edition: invite.edition, joinedAt: F.serverTimestamp() });
+  await batch.commit();
+}
+
+// The pools a user is in (one read each).
+export async function getMyPools(uid) {
+  return snapList(await F.getDocs(col("users", uid, "pools")));
+}
+
+export const forgetPool = (uid, poolId) => F.deleteDoc(ref("users", uid, "pools", poolId));
+export const renamePoolLink = (uid, poolId, name) => F.updateDoc(ref("users", uid, "pools", poolId), { name });
+
+// Everything a member can see: the pool, its members, their own picks, and everyone's picks
+// once the show has started. Reads: 1 + members + (1 or members).
+export async function getPool(poolId, uid) {
+  const pool = poolData(await F.getDoc(ref("pools", poolId)));
+  if (!pool) return null;
+  const members = snapList(await F.getDocs(col("pools", poolId, "members")));
+  const votes = new Map();
+  if (pool.locksAt && Date.now() >= pool.locksAt.getTime()) {
+    try {
+      snapList(await F.getDocs(col("pools", poolId, "votes"))).forEach((v) => votes.set(v.id, v.picks || {}));
+    } catch (err) {
+      // The device clock can run a little ahead of the server's; fall back to our own picks.
+      if (err.code !== "permission-denied") throw err;
+    }
+  }
+  if (!votes.has(uid)) {
+    const mine = await F.getDoc(ref("pools", poolId, "votes", uid));
+    if (mine.exists()) votes.set(uid, mine.data().picks || {});
+  }
+  return { pool, members, votes };
+}
+
+// Saves all of a member's picks, and how many they've made (shown to others before the reveal).
+export function savePicks(poolId, uid, picks) {
+  const batch = F.writeBatch(db);
+  batch.set(ref("pools", poolId, "votes", uid), { picks, updatedAt: F.serverTimestamp() });
+  batch.update(ref("pools", poolId, "members", uid), { picked: Object.keys(picks).length });
+  return batch.commit();
+}
+
+// Marks categories whose winners are in as closed, so no more picks can change there.
+export function closeCategories(poolId, cats) {
+  const pairs = cats.flatMap((c) => [new F.FieldPath("closed", c), true]);
+  return F.updateDoc(ref("pools", poolId), ...pairs);
+}
+
+export function updatePool(poolId, { name, points, mode, locksAt, friendsOnly }) {
+  const changes = {};
+  if (friendsOnly !== undefined) changes.friendsOnly = friendsOnly;
+  if (name !== undefined) changes.name = name;
+  if (points !== undefined) changes.points = points;
+  if (mode !== undefined) changes.mode = mode;
+  if (locksAt !== undefined) changes.locksAt = F.Timestamp.fromDate(locksAt);
+  return F.updateDoc(ref("pools", poolId), changes);
+}
+
+export const updateInvite = (code, { name, ownerName, friendsOnly }) =>
+  F.updateDoc(ref("poolInvites", code), { name, ownerName, friendsOnly: Boolean(friendsOnly) });
+
+// A new invite link; the old one stops working.
+export async function replaceInvite(pool, ownerName) {
+  const invite = inviteCode();
+  const batch = F.writeBatch(db);
+  batch.delete(ref("poolInvites", pool.invite));
+  batch.set(ref("poolInvites", invite), { pool: pool.id, name: pool.name, ownerName, edition: pool.edition, friendsOnly: Boolean(pool.friendsOnly) });
+  batch.update(ref("pools", pool.id), { invite });
+  await batch.commit();
+  return invite;
+}
+
+export function updateMemberName(poolId, uid, displayName) {
+  return F.updateDoc(ref("pools", poolId, "members", uid), { displayName });
+}
+
+// The organizer removes someone (their picks go too).
+export function removeMember(poolId, uid) {
+  const batch = F.writeBatch(db);
+  batch.delete(ref("pools", poolId, "votes", uid));
+  batch.delete(ref("pools", poolId, "members", uid));
+  return batch.commit();
+}
+
+export function leavePool(poolId, uid) {
+  const batch = F.writeBatch(db);
+  batch.delete(ref("pools", poolId, "votes", uid));
+  batch.delete(ref("pools", poolId, "members", uid));
+  batch.delete(ref("users", uid, "pools", poolId));
+  return batch.commit();
+}
+
+// The organizer deletes the pool, its members' picks and the invite link.
+export async function deletePool(pool, uid) {
+  const members = await F.getDocs(col("pools", pool.id, "members"));
+  const refs = [
+    ...members.docs.flatMap((d) => [ref("pools", pool.id, "votes", d.id), d.ref]),
+    ref("poolInvites", pool.invite),
+    ref("pools", pool.id),
+    ref("users", uid, "pools", pool.id),
+  ];
+  // The pool itself goes last: the rules check the organizer through it.
+  refs.sort((a, b) => rank(a) - rank(b));
+  for (let i = 0; i < refs.length; i += 450) {
+    const batch = F.writeBatch(db);
+    refs.slice(i, i + 450).forEach((r) => batch.delete(r));
+    await batch.commit();
+  }
+}
+const rank = (r) => (r.path.includes("/votes/") ? 0 : r.path.includes("/members/") ? 1 : 2);
+
+// Leaves every pool, deleting the ones this user organizes. Used when deleting an account.
+async function leaveAllPools(uid) {
+  // (Before the pool rules are published, this list can't be read and there's nothing to leave.)
+  const links = await getMyPools(uid).catch(() => []);
+  for (const link of links) {
+    try {
+      const pool = poolData(await F.getDoc(ref("pools", link.id)));
+      if (pool?.owner === uid) await deletePool(pool, uid);
+      else await leavePool(link.id, uid);
+    } catch {
+      await forgetPool(uid, link.id).catch(() => {});
+    }
+  }
+}
+
 // ---------- Account deletion ----------
 
 // "password" or "google.com": how the signed-in user proves who they are again.
@@ -274,6 +448,7 @@ export function reauthenticate(password) {
 // Deletes everything the user stored, then the account itself. Call reauthenticate() first.
 // friends: uids; requests: ids of friend requests they sent or received.
 export async function deleteAccount(uid, { friends = [], requests = [] } = {}) {
+  await leaveAllPools(uid);
   const movies = await F.getDocs(col("users", uid, "movies"));
   const refs = [
     ...movies.docs.map((d) => d.ref),

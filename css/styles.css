@@ -525,3 +525,87 @@ textarea { width: 100%; resize: vertical; min-height: 84px; }
 .want-mark { display: inline-block; font-size: 0.78rem; color: var(--muted); margin-top: 4px; white-space: nowrap; }
 .want-list { margin-top: 18px; }
 .want-list h2 { margin-top: 0; }
+
+/* Watch party pools */
+.small { font-size: 0.82rem; }
+.back-link { display: inline-block; margin-bottom: 6px; }
+.back-link::after { content: ""; }
+.back-link::before { content: "‹ "; }
+.pool-form { display: grid; gap: 12px; margin-top: 10px; }
+.pool-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pool-form legend { margin-bottom: 6px; }
+.pool-form .choice-row { margin-top: 0; }
+.pool-form > .btn.primary { justify-self: start; }
+.pool-status { margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--gold); background: var(--gold-soft); border-radius: var(--radius); }
+.pool-status:empty { display: none; }
+.pool-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; margin-bottom: 24px; }
+.pool-side { display: grid; gap: 16px; }
+.join-panel { max-width: 640px; }
+.join-panel p:first-child { margin-top: 0; }
+.ballot-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.ballot-head h2 { margin: 0; }
+.ballot-tools { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.ballot { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); margin-top: 14px; }
+.ballot-cat { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px 10px; margin: 0; min-width: 0; }
+.ballot-cat legend { display: flex; gap: 8px; align-items: baseline; padding: 0 4px; font-weight: 600; font-size: 0.92rem; }
+.ballot-cat .pts { color: var(--gold-text); font-size: 0.72rem; font-weight: 500; }
+.ballot-cat .tag { font-size: 0.68rem; font-weight: 600; color: var(--muted); }
+.ballot-cat .tag.right { color: var(--ok); }
+.ballot-cat .tag.wrong { color: var(--danger); }
+.ballot-cat.right { border-color: var(--ok); }
+.ballot-cat.closed .nominee { cursor: default; }
+.nominee { display: flex; align-items: flex-start; gap: 8px; padding: 5px 4px; border-radius: var(--radius); cursor: pointer; font-size: 0.9rem; }
+.nominee:hover { background: var(--surface-2); }
+.nominee:has(input:checked) { background: var(--gold-soft); }
+.nominee input { accent-color: var(--gold); margin: 3px 0 0; flex: none; }
+.nominee .win-badge { margin-left: auto; flex: none; }
+.nom-text { display: grid; min-width: 0; }
+.nom-sub { color: var(--muted); font-size: 0.8rem; }
+.voters { color: var(--gold-text); font-size: 0.76rem; }
+.ballot-cat.closed .nominee:not(.won):not(:has(input:checked)) { opacity: 0.6; }
+.standings { list-style: none; margin: 8px 0 0; padding: 0; }
+.standings li { display: flex; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); }
+.standings li:first-child { border-top: 0; }
+.standings li.me .who { font-weight: 600; }
+.standings .rank { width: 1.4em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.standings .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.standings .score { white-space: nowrap; }
+.invite-row { display: flex; gap: 6px; margin: 8px 0; }
+.invite-row input { flex: 1; min-width: 0; font-size: 0.8rem; }
+.points-grid { display: grid; gap: 4px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+.points-grid label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.85rem; }
+.points-grid input { width: 4.2em; }
+.sub-head { font-size: 0.95rem; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.member-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: 0.9rem; }
+@media (max-width: 860px) {
+  .pool-layout { grid-template-columns: 1fr; }
+  .pool-side { order: -1; }
+}
+
+/* Printable ballot: built off-screen, then the only thing printed. */
+.print-sheet { display: none; }
+.print-sheet.measuring { display: block; position: absolute; left: -10000px; top: 0; }
+.print-sheet { color: #000; background: #fff; font-family: Jost, system-ui, sans-serif; line-height: 1.25; }
+.ps-head { display: flex; justify-content: space-between; align-items: end; gap: 1em; border-bottom: 2px solid #000; padding-bottom: 0.4em; margin-bottom: 0.6em; }
+.ps-title { font-size: 1.8em; font-weight: 600; }
+.ps-sub { font-size: 1em; color: #444; }
+.ps-name { font-size: 1.1em; white-space: nowrap; }
+.ps-name span { display: inline-block; min-width: 14em; border-bottom: 1px solid #000; font-weight: 600; }
+.ps-cats { columns: 3; column-gap: 1.4em; }
+.ps-cat { break-inside: avoid; margin-bottom: 0.7em; }
+.ps-cat h3 { display: flex; justify-content: space-between; gap: 0.5em; margin: 0 0 0.15em; font-size: 1.05em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 1px solid #999; }
+.ps-pts { font-weight: 500; color: #555; white-space: nowrap; }
+.ps-cat ul { list-style: none; margin: 0; padding: 0; }
+.ps-cat li { display: flex; gap: 0.45em; align-items: flex-start; padding: 0.08em 0; }
+.ps-cat li em { color: #555; font-style: normal; font-size: 0.9em; }
+.ps-cat li.picked { font-weight: 600; }
+.ps-box { flex: none; width: 0.9em; height: 0.9em; border: 1px solid #000; margin-top: 0.12em; display: inline-grid; place-items: center; font-size: 0.85em; line-height: 1; }
+.ps-foot { display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 0.3em; font-size: 0.9em; color: #444; }
+
+@media print {
+  @page { margin: 0.35in; }
+  body:has(#print-sheet) > *:not(#print-sheet) { display: none !important; }
+  .print-sheet { display: block !important; position: static; width: auto !important; }
+  html, body { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

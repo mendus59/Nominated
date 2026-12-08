@@ -116,7 +116,7 @@ function renderDeleteAccount(el) {
     <section class="panel danger-zone">
       <h2>Delete account</h2>
       <p class="muted" style="margin-top:0">Permanently deletes your account, your seen list, ratings and reviews,
-        your settings, your friendships and any pending friend requests. This can't be undone.</p>
+        your settings, your friendships, any pending friend requests and your pool picks (pools you organize are deleted). This can't be undone.</p>
       <button type="button" class="btn danger" id="delete-start">Delete my account…</button>
     </section>`;
   $("#delete-start", el).onclick = () => confirmDelete(el);
