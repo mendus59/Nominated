@@ -8,6 +8,7 @@ Track every Academy Award–nominated film you've seen.
 
 - All 5,264 nominated films and 10,876 nominations since the 1st Academy Awards, with filters by person, category, genre and year.
 - Mark films seen, rate and review them, and save a default search.
+- Import your watched films, ratings and reviews from a Letterboxd export, and download a CSV to import back into Letterboxd.
 - Add friends to compare lists and find a film neither of you has seen.
 <!-- site-summary:end -->
 
@@ -21,6 +22,7 @@ Track every Academy Award–nominated film you've seen, rate and review them, an
 - **Two layouts.** Cards show details and award tags. Compact shows one line per film, grouped under a header for each award year when sorted by year.
 - **Accounts** (Google or email/password). Mark films as seen, rate them 1–5 stars, and write short reviews of up to 500 characters.
 - **Settings.** Each user can save a default search (e.g. Best Picture winners only, oldest first) and a default layout. These apply whenever they open the site, on any device.
+- **Letterboxd.** In Settings, import a Letterboxd data export (the ZIP or its CSVs) to mark nominated films as seen and bring in ratings and reviews, or download your list as a CSV for Letterboxd's importer. See [Letterboxd import and export](#letterboxd-import-and-export).
 - **Friends.** Add a friend by email. The request appears as a *Pending Request* you can cancel. If the email belongs to an account, that person gets a 🔔 notification and can **Accept** or **Cancel** it. The app never reveals whether an email has an account. Friends can see each other's seen films, ratings and reviews, and compare lists: films you've *both* seen, films *neither* of you has seen ("pick a film together"), and so on.
 
 It's a static site (plain HTML/CSS/JS with no build step) hosted on **GitHub Pages**, with **Firebase** Authentication and Cloud Firestore for users and data.
@@ -33,6 +35,7 @@ index.html              App shell
 css/styles.css          Styles (light and dark mode)
 js/app.js               UI: browse, filters, movie details, friends, profiles
 js/firebase.js          Firebase Auth + Firestore calls
+js/letterboxd.js        Letterboxd import (export ZIP/CSV) and export (Letterboxd import CSV)
 js/firebase-config.js   ← your Firebase project settings go here
 data/movies.json        Generated film and nomination data
 scripts/build_movies.py Regenerates data/movies.json
@@ -215,6 +218,14 @@ On Browse, **Compare with friends** lets you pick up to **5** friends. Each card
 - **Friends page:** the "N films seen · N in common" stats appear for friends whose list is already loaded.
 
 The cap is set by `MAX_COMPARE` in [`js/app.js`](js/app.js). Firestore rules can't limit how many friends' lists a client reads, but they still ensure people only ever read lists of accounts that have accepted them as friends.
+
+## Letterboxd import and export
+
+Letterboxd's API is by application only and has no public write access, so sync goes through files, all handled in the browser:
+
+- **From Letterboxd:** export your data at letterboxd.com/settings/data, then choose the ZIP (or its `watched.csv`, `ratings.csv`, `reviews.csv`, `diary.csv`) in Settings. Exports have no IMDb ids, so films are matched by title and year (a year either side is allowed; ambiguous titles are skipped). Matched films are marked seen; ratings come from `ratings.csv` (falling back to the latest diary rating) with half stars rounded up to whole stars; the most recent review is kept, as plain text, shortened to 500 characters if needed. By default existing ratings and reviews aren't replaced, and nothing is ever unmarked. A preview shows what will change first, and writes are batched (one write per changed film, no extra reads).
+- **To Letterboxd:** *Download CSV for Letterboxd* writes `imdbID, Title, Year, Rating, Review` for every seen film, split into files under Letterboxd's 1 MB limit, for upload at letterboxd.com/import. Reviews are optional, since Letterboxd adds each imported review as a new one.
+- **Not included:** an automatic pull from the public Letterboxd RSS feed. The feed can't be read by a browser on another site (no CORS headers), so it would need a server or proxy, which this static site doesn't have.
 
 ## Firestore data model
 

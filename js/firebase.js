@@ -157,6 +157,23 @@ export function saveMovieEntry(uid, movieId, entry) {
   return F.setDoc(docRef, { ...clean, updatedAt: F.serverTimestamp() });
 }
 
+// Writes many entries at once (Letterboxd import), in batches under Firestore's 500 limit.
+// changes: [{ id, entry: { seen, rating, review } }]
+export async function saveMovieEntries(uid, changes) {
+  for (let i = 0; i < changes.length; i += 400) {
+    const batch = F.writeBatch(db);
+    for (const { id, entry } of changes.slice(i, i + 400)) {
+      batch.set(ref("users", uid, "movies", id), {
+        seen: Boolean(entry.seen),
+        rating: Math.max(0, Math.min(5, Math.round(entry.rating || 0))),
+        review: (entry.review || "").trim().slice(0, 500),
+        updatedAt: F.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  }
+}
+
 // ---------- Settings (private to the user) ----------
 
 export async function getSettings(uid) {
