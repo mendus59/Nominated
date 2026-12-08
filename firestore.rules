@@ -22,6 +22,19 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/friendRequests/$(id));
     }
 
+    // ----- Watch party pools -----
+    function poolPath(poolId) { return /databases/$(database)/documents/pools/$(poolId); }
+    function isMember(poolId) {
+      return signedIn() && exists(/databases/$(database)/documents/pools/$(poolId)/members/$(request.auth.uid));
+    }
+    function shortText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function poolLink() {
+      return request.resource.data.keys().hasOnly(['name', 'edition', 'joinedAt'])
+        && shortText(request.resource.data.name, 60)
+        && request.resource.data.edition is int
+        && stampedNow('joinedAt');
+    }
+
     // Public profile (name + photo). Readable one at a time by id (friends, request
     // senders), but not listable, so nobody can download the user directory.
     match /profiles/{uid} {
@@ -70,6 +83,16 @@ service cloud.firestore {
           && request.resource.data.filters.keys().hasOnly(['category', 'genre', 'from', 'to', 'result', 'status', 'sort']);
       }
 
+      // The watch party pools this user is in, so the app can list them (pools/{id} itself is
+      // only readable by members). Created alongside the membership it points to.
+      match /pools/{poolId} {
+        allow read, delete: if isUser(uid);
+        allow create: if isUser(uid)
+          && existsAfter(/databases/$(database)/documents/pools/$(poolId)/members/$(uid))
+          && poolLink();
+        allow update: if isUser(uid) && poolLink();
+      }
+
       // Friendship is stored on both sides. Only the recipient of a pending request
       // (friendRequests/{senderUid}_{recipientEmail}) can create it, by accepting.
       match /friends/{friendId} {
@@ -105,6 +128,119 @@ service cloud.firestore {
       allow delete: if signedIn() && (
         resource.data.from == request.auth.uid ||
         (verifiedEmail() && resource.data.toEmail == myEmail())
+      );
+    }
+
+    // Oscar watch party pools. Members need not be friends: anyone with the invite link
+    // (poolInvites/{code}, an unguessable code) can join. Only members can read a pool.
+    //   pools/{poolId}                 { owner, name, edition, points, mode, locksAt, closed, invite, createdAt }
+    //   pools/{poolId}/members/{uid}   { displayName, code, picked, joinedAt }
+    //   pools/{poolId}/votes/{uid}     { picks: { category: nomineeKey }, updatedAt }
+    // mode "live": each category closes when its winner is announced (any member's app adds it to
+    // `closed` once the show has started); mode "start": every pick locks when the show starts.
+    // Picks stay private to their owner until the show starts (locksAt).
+    match /pools/{poolId} {
+      function validPool(d) {
+        return d.keys().hasOnly(['owner', 'name', 'edition', 'points', 'mode', 'locksAt', 'closed', 'invite', 'createdAt'])
+          && shortText(d.name, 60)
+          && d.edition is int
+          && d.points is map && d.points.size() <= 50
+          && d.mode in ['live', 'start']
+          && d.locksAt is timestamp
+          && d.closed is map && d.closed.size() <= 50
+          && d.invite is string && d.invite.size() >= 20 && d.invite.size() <= 40;
+      }
+      function unchanged(field) { return request.resource.data[field] == resource.data[field]; }
+      function started() { return request.time >= resource.data.locksAt; }
+      function closedOnlyGrows() {
+        return request.resource.data.closed.keys().hasAll(resource.data.closed.keys());
+      }
+
+      allow get: if isMember(poolId);
+      allow list: if false;
+      allow create: if signedIn()
+        && validPool(request.resource.data)
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.closed.size() == 0
+        && stampedNow('createdAt')
+        && getAfter(/databases/$(database)/documents/poolInvites/$(request.resource.data.invite)).data.pool == poolId;
+      // The organizer edits the name, points and lock settings, but not once the show has started.
+      allow update: if signedIn() && resource.data.owner == request.auth.uid
+        && validPool(request.resource.data)
+        && unchanged('owner') && unchanged('edition') && unchanged('createdAt')
+        && closedOnlyGrows()
+        && (!started() || (unchanged('points') && unchanged('mode') && unchanged('locksAt')))
+        && (unchanged('invite')
+            || getAfter(/databases/$(database)/documents/poolInvites/$(request.resource.data.invite)).data.pool == poolId);
+      // Any member's app closes a category once its winner is announced (after the show starts).
+      allow update: if isMember(poolId)
+        && resource.data.mode == 'live'
+        && started()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed'])
+        && request.resource.data.closed.size() <= 50
+        && closedOnlyGrows();
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      match /members/{uid} {
+        function validMember(d) {
+          return d.keys().hasOnly(['displayName', 'code', 'picked', 'joinedAt'])
+            && shortText(d.displayName, 40)
+            && d.picked is int && d.picked >= 0 && d.picked <= 50
+            && d.code is string;
+        }
+        allow read: if isMember(poolId);
+        // Joining needs the pool's current invite code (the organizer can replace a leaked link).
+        allow create: if isUser(uid)
+          && validMember(request.resource.data)
+          && request.resource.data.picked == 0
+          && stampedNow('joinedAt')
+          && getAfter(poolPath(poolId)).data.invite == request.resource.data.code;
+        allow update: if isUser(uid)
+          && validMember(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'picked']);
+        // Leave, or be removed by the organizer.
+        allow delete: if isUser(uid) || get(poolPath(poolId)).data.owner == request.auth.uid;
+      }
+
+      match /votes/{uid} {
+        function pool() { return get(poolPath(poolId)).data; }
+        function oldPicks() { return resource == null ? {} : resource.data.picks; }
+        function changed() { return request.resource.data.picks.diff(oldPicks()).affectedKeys(); }
+        // Others' picks are revealed when the show starts.
+        allow read: if isMember(poolId) && (request.time >= pool().locksAt || isUser(uid));
+        allow create, update: if isUser(uid) && isMember(poolId)
+          && request.resource.data.keys().hasOnly(['picks', 'updatedAt'])
+          && stampedNow('updatedAt')
+          && request.resource.data.picks is map
+          && request.resource.data.picks.size() <= 50
+          && (pool().mode == 'live'
+                ? !changed().hasAny(pool().closed.keys())
+                : request.time < pool().locksAt);
+        allow delete: if isUser(uid) || get(poolPath(poolId)).data.owner == request.auth.uid;
+      }
+    }
+
+    // Invite links: #/join/{code}. Readable by id only, so knowing the code is the invitation.
+    match /poolInvites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && code.size() >= 20 && code.size() <= 40
+        && request.resource.data.keys().hasOnly(['pool', 'name', 'ownerName', 'edition'])
+        && getAfter(poolPath(request.resource.data.pool)).data.owner == request.auth.uid
+        && getAfter(poolPath(request.resource.data.pool)).data.invite == code
+        && shortText(request.resource.data.name, 60)
+        && shortText(request.resource.data.ownerName, 40)
+        && request.resource.data.edition is int;
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'ownerName'])
+        && get(poolPath(resource.data.pool)).data.owner == request.auth.uid
+        && shortText(request.resource.data.name, 60)
+        && shortText(request.resource.data.ownerName, 40);
+      // The organizer replaces or removes the link. (A pool that's already gone frees its link too.)
+      allow delete: if signedIn() && (
+        !exists(poolPath(resource.data.pool)) ||
+        get(poolPath(resource.data.pool)).data.owner == request.auth.uid
       );
     }
   }

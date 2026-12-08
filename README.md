@@ -7,8 +7,8 @@
 Track every Academy Award–nominated film you've seen.
 
 - All 5,264 nominated films and 10,876 nominations since the 1st Academy Awards, with filters by person, category, genre and year.
-- Mark films seen, rate and review them, and save a default search.
-- See your progress through each award category's winners, with a shortcut to the ones you've missed.
+- Mark films seen, rate and review them, and see your progress through each award category's winners.
+- Start an Oscar watch party pool that anyone can join by link, pick each category's winner, and watch scores update live on Oscar night.
 - Import your watched films, ratings and reviews from a Letterboxd export, and download a CSV to import back into Letterboxd.
 - Add friends to compare lists and find a film neither of you has seen.
 - Install it as an app on your phone or computer, and browse every film offline.
@@ -27,6 +27,7 @@ Track every Academy Award–nominated film you've seen, rate and review them, an
 - **Offline and installable.** After one visit the site opens and browses offline, and browsers offer to install it as an app. Signing in and saving need a connection. See `sw.js`: every request is network-first, so online visitors always get the latest data.
 - **Settings.** Each user can save a default search (e.g. Best Picture winners only, oldest first) and a default layout. These apply whenever they open the site, on any device.
 - **Letterboxd.** In Settings, import a Letterboxd data export (the ZIP or its CSVs) to mark nominated films as seen and bring in ratings and reviews, or download your list as a CSV for Letterboxd's importer. See [Letterboxd import and export](#letterboxd-import-and-export).
+- **Watch party pools.** On the Pools page, start a pool for the next ceremony and share its invite link. Anyone signed in can join with the link; they don't need to be friends. Once nominations are announced, each member picks a winner in every category. The organizer sets the points per category (defaults: Best Picture 10, Director 7, acting 6, screenplays 5, feature categories 4, shorts 2, everything else 3) and chooses whether picks lock category by category as winners are announced or all at once when the show starts. Picks stay private until the show starts, then everyone's are shown, and standings update live as winners come in. Print a one-page ballot (blank or with your picks), or save it as a PDF from the print dialog. See [Watch party pools](#watch-party-pools).
 - **Friends.** Add a friend by email. The request appears as a *Pending Request* you can cancel. If the email belongs to an account, that person gets a 🔔 notification and can **Accept** or **Cancel** it. The app never reveals whether an email has an account. Friends can see each other's seen films, ratings and reviews, and compare lists: films you've *both* seen, films *neither* of you has seen ("pick a film together"), and so on.
 
 It's a static site (plain HTML/CSS/JS with no build step) hosted on **GitHub Pages**, with **Firebase** Authentication and Cloud Firestore for users and data.
@@ -42,7 +43,7 @@ js/state.js             App state, default filters, sort options
 js/util.js              DOM and formatting helpers
 js/data.js              Loads movies.json, schedule.json and synopses
 js/filters.js           Filtering, sorting and the shared filter controls
-js/router.js            Hash routes (#/browse, #/friends, #/me, #/settings, #/user/…)
+js/router.js            Hash routes (#/browse, #/friends, #/pools, #/pool/…, #/join/…, #/me, #/settings, #/user/…)
 js/header.js            Header: sign-in button, avatar, request badge
 js/browse.js            Browse page: cards and compact lists, friend comparison
 js/details.js           Film details dialog: seen, rating, review, friends' takes
@@ -50,6 +51,9 @@ js/auth-modal.js        Sign-in and sign-up dialog
 js/friends.js           Friends page: requests, friend list
 js/profiles.js          My Movies and friend profile pages
 js/settings.js          Settings page
+js/pools.js             Watch party pools: create, join by link, ballot, standings, organizer settings
+js/ballot.js            Ballots from movies.json: nominees, default points, closed categories, scores
+js/print-ballot.js      One-page printable ballot
 js/session.js           Reacts to sign-in/out and keeps live Firestore data in state
 js/live.js              Upcoming-awards banner and live updates on announcement days
 js/firebase.js          Firebase Auth + Firestore calls
@@ -254,6 +258,17 @@ On Browse, **Compare with friends** lets you pick up to **5** friends. Each card
 
 The cap is set by `MAX_COMPARE` in [`js/app.js`](js/app.js). Firestore rules can't limit how many friends' lists a client reads, but they still ensure people only ever read lists of accounts that have accepted them as friends.
 
+## Watch party pools
+
+A pool is for one ceremony (the next one in `data/schedule.json`). It can be created as soon as the dates are known; voting opens when that year's nominees appear in `movies.json` (the nominations automation adds them that morning).
+
+- **Joining.** The invite link is `#/join/{code}`, where the code is 128 random bits. `poolInvites/{code}` tells a signed-in visitor which pool it is; joining writes their membership, which the rules accept only with the pool's current code. The organizer can replace the link, which stops the old one working for anyone who hasn't joined yet. Members only see each other's display names, not emails or film lists.
+- **Locking picks, enforced by the Firestore rules.** In the default mode, a category closes when its winner is announced: once the show has started, the first member's app that sees a winner in `movies.json` adds the category to the pool's `closed` list, and the rules then refuse any change to that pick. Categories can't be reopened. In the "lock at showtime" mode, the rules refuse every pick change once the show starts. Winners reach `movies.json` a few minutes after they're announced, so the showtime mode is the strictest choice.
+- **Privacy.** Until the show starts, the rules let members read only their own picks (others see a "N/24 picked" count). After that everyone's picks are visible.
+- **Points.** The organizer sets 0–50 points per category, starting from the defaults above, and can't change them (or the mode) once the show has started. Scores are worked out in the browser from the winners in `movies.json`.
+- **Printing.** *Print my picks* / *Print blank ballot* lay out every category in three columns, shrink the text until it fits one Letter or A4 page, and open the print dialog, where *Save as PDF* makes a one-page PDF.
+- **Reads.** Opening a pool costs about 1 + 2 × members reads, and is reused for a minute (the ↻ Refresh button reloads it). Scores and closed categories update from `movies.json` without extra reads, so a 10-person party on Oscar night stays in the low hundreds of reads.
+
 ## Letterboxd import and export
 
 Letterboxd's API is by application only and has no public write access, so sync goes through files, all handled in the browser:
@@ -271,6 +286,11 @@ Letterboxd's API is by application only and has no public write access, so sync 
 | `users/{uid}/friends/{friendUid}` | `since` | the two friends |
 | `users/{uid}/settings/prefs` | `filters` (default category, genre, result, years, status, sort), `layout` (`cards`/`compact`) | the user only |
 | `friendRequests/{fromUid}_{toEmail}` | `from`, `fromEmail`, `toEmail`, `createdAt` | the sender, and an account with that verified email |
+| `pools/{poolId}` | `owner`, `name`, `edition`, `points` (per category), `mode` (`live`/`start`), `locksAt` (show start), `closed` (categories), `invite`, `createdAt` | pool members |
+| `pools/{poolId}/members/{uid}` | `displayName`, `code`, `picked` (count), `joinedAt` | pool members |
+| `pools/{poolId}/votes/{uid}` | `picks` (category → nominee), `updatedAt` | the member; everyone in the pool once the show starts |
+| `poolInvites/{code}` | `pool`, `name`, `ownerName`, `edition` | any signed-in user, by code only (not listable) |
+| `users/{uid}/pools/{poolId}` | `name`, `edition`, `joinedAt` (the user's list of pools) | the user only |
 
 ## Design and trademarks
 

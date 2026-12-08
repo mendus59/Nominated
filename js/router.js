@@ -3,6 +3,7 @@ import { renderBrowse, renderCompareBox, renderList, renderStatusFilter } from "
 import { renderFriendSections, renderFriends } from "./friends.js";
 import { renderMe, renderUser } from "./profiles.js";
 import { renderSettings } from "./settings.js";
+import { refreshPool, renderJoin, renderPool, renderPools } from "./pools.js";
 
 // ---------- Router ----------
 
@@ -12,6 +13,9 @@ const routes = {
   me: renderMe,
   user: renderUser,
   settings: renderSettings,
+  pools: renderPools,
+  pool: renderPool,
+  join: renderJoin,
 };
 
 export function currentRoute() {
@@ -21,7 +25,8 @@ export function currentRoute() {
 
 export function route() {
   const { name, arg } = currentRoute();
-  document.querySelectorAll("#main-nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
+  const tab = name === "pool" || name === "join" ? "pools" : name;
+  document.querySelectorAll("#main-nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === tab));
   routes[name](arg);
 }
 
@@ -35,8 +40,10 @@ export function refresh() {
     renderList();
   } else if (name === "friends") {
     renderFriendSections();
-  } else if (name !== "settings") {
-    // (Settings is left alone so live updates don't wipe unsaved changes.)
+  } else if (name === "pool") {
+    refreshPool();
+  } else if (!["settings", "pools", "join"].includes(name)) {
+    // (Settings and pool forms are left alone so live updates don't wipe unsaved changes.)
     routes[name](arg);
   }
 }
