@@ -14,6 +14,10 @@ service cloud.firestore {
       return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true;
     }
     function myEmail() { return request.auth.token.email.lower(); }
+    // Timestamps, when present, must be the server's time (the app writes serverTimestamp()).
+    function stampedNow(field) {
+      return !(field in request.resource.data) || request.resource.data[field] == request.time;
+    }
     function requestExists(id) {
       return exists(/databases/$(database)/documents/friendRequests/$(id));
     }
@@ -23,8 +27,10 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow get: if signedIn();
       allow list: if false;
-      allow write: if isUser(uid)
+      allow delete: if isUser(uid);
+      allow create, update: if isUser(uid)
         && request.resource.data.keys().hasOnly(['displayName', 'nameLower', 'photoURL', 'updatedAt'])
+        && stampedNow('updatedAt')
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() > 0
         && request.resource.data.displayName.size() <= 40
@@ -44,6 +50,7 @@ service cloud.firestore {
         allow create, update: if isUser(uid)
           && movieId.matches('tt[0-9]+')
           && request.resource.data.keys().hasOnly(['seen', 'rating', 'review', 'updatedAt'])
+          && stampedNow('updatedAt')
           && request.resource.data.seen is bool
           && request.resource.data.rating is int
           && request.resource.data.rating >= 0 && request.resource.data.rating <= 5
@@ -57,6 +64,7 @@ service cloud.firestore {
         allow create, update: if isUser(uid)
           && docId == 'prefs'
           && request.resource.data.keys().hasOnly(['filters', 'layout', 'updatedAt'])
+          && stampedNow('updatedAt')
           && request.resource.data.layout in ['cards', 'compact']
           && request.resource.data.filters is map
           && request.resource.data.filters.keys().hasOnly(['category', 'genre', 'from', 'to', 'result', 'status', 'sort']);
@@ -66,7 +74,7 @@ service cloud.firestore {
       // (friendRequests/{senderUid}_{recipientEmail}) can create it, by accepting.
       match /friends/{friendId} {
         allow read: if isUser(uid) || isUser(friendId);
-        allow create: if request.resource.data.keys().hasOnly(['since']) && verifiedEmail() && (
+        allow create: if request.resource.data.keys().hasOnly(['since']) && stampedNow('since') && verifiedEmail() && (
           (isUser(uid) && requestExists(friendId + '_' + myEmail())) ||
           (isUser(friendId) && requestExists(uid + '_' + myEmail()))
         );
@@ -84,6 +92,7 @@ service cloud.firestore {
       );
       allow create: if verifiedEmail()
         && request.resource.data.keys().hasOnly(['from', 'fromEmail', 'toEmail', 'createdAt'])
+        && stampedNow('createdAt')
         && request.resource.data.from == request.auth.uid
         && request.resource.data.fromEmail == myEmail()
         && request.resource.data.toEmail is string
