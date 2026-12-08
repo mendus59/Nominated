@@ -4,22 +4,32 @@ import { join } from "node:path";
 
 const EMULATOR = "http://127.0.0.1:9099/emulator/v1/projects/demo-nominated";
 
+// Routes every test page needs. Returns the list that collects uncaught page errors.
+export async function preparePage(page) {
+  // Offline runs: serve the Firebase SDK from a local folder instead of gstatic.com.
+  // FIREBASE_SDK_DIR must hold firebase-app.js, firebase-auth.js and firebase-firestore.js.
+  const dir = process.env.FIREBASE_SDK_DIR;
+  if (dir) {
+    await page.route(/gstatic\.com\/firebasejs\/[^/]+\/(firebase-\w+\.js)$/, (route, req) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: readFileSync(join(dir, req.url().split("/").pop())),
+      }),
+    );
+  }
+  // Keep third-party fonts and analytics out of tests.
+  await page.route(/fonts\.googleapis\.com|fonts\.gstatic\.com|gc\.zgo\.at|image\.tmdb\.org/, (route) => route.abort());
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  return errors;
+}
+
 export const test = base.extend({
   page: async ({ page }, use) => {
-    // Offline runs: serve the Firebase SDK from a local folder instead of gstatic.com.
-    // FIREBASE_SDK_DIR must hold firebase-app.js, firebase-auth.js and firebase-firestore.js.
-    const dir = process.env.FIREBASE_SDK_DIR;
-    if (dir) {
-      await page.route(/gstatic\.com\/firebasejs\/[^/]+\/(firebase-\w+\.js)$/, (route, req) =>
-        route.fulfill({
-          contentType: "text/javascript",
-          body: readFileSync(join(dir, req.url().split("/").pop())),
-        }),
-      );
-    }
-    // Keep third-party fonts and analytics out of tests.
-    await page.route(/fonts\.googleapis\.com|fonts\.gstatic\.com|gc\.zgo\.at|image\.tmdb\.org/, (route) => route.abort());
+    const errors = await preparePage(page);
     await use(page);
+    // Any uncaught error in the page fails the test.
+    expect(errors, "uncaught errors in the page").toEqual([]);
   },
 });
 
@@ -50,3 +60,15 @@ export async function resetEmulators() {
 }
 
 export { expect };
+
+// Clicks the email-verification link the Auth emulator "sent" to this address, then tells
+// the app (Friends page → "I've verified my email").
+export async function verifyEmail(page, email) {
+  const res = await fetch(`${EMULATOR}/oobCodes`);
+  const { oobCodes } = await res.json();
+  const code = oobCodes.reverse().find((c) => c.email === email && c.requestType === "VERIFY_EMAIL");
+  if (!code) throw new Error(`No verification email for ${email}`);
+  await fetch(code.oobLink);
+  await page.getByRole("button", { name: "I've verified my email" }).click();
+  await expect(page.locator(".toast")).toContainText("Email verified");
+}
