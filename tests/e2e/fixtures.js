@@ -72,3 +72,28 @@ export async function verifyEmail(page, email) {
   await page.getByRole("button", { name: "I've verified my email" }).click();
   await expect(page.locator(".toast")).toContainText("Email verified");
 }
+
+const ADMIN = { Authorization: "Bearer owner", "Content-Type": "application/json" };
+
+// The emulator's uid for an email address (null if there's no such account).
+export async function uidFor(email) {
+  const res = await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-nominated/accounts:query", {
+    method: "POST",
+    headers: ADMIN,
+    body: JSON.stringify({ returnUserInfo: true }),
+  });
+  const { userInfo = [] } = await res.json();
+  return userInfo.find((u) => u.email === email)?.localId ?? null;
+}
+
+// Document ids at a Firestore path, read with admin rights (bypassing the rules).
+export async function listDocs(path) {
+  const res = await fetch(`http://127.0.0.1:8080/v1/projects/demo-nominated/databases/(default)/documents/${path}`, { headers: ADMIN });
+  const { documents = [] } = await res.json();
+  return documents.map((d) => d.name.split("/").pop());
+}
+
+export async function getDocExists(path) {
+  const res = await fetch(`http://127.0.0.1:8080/v1/projects/demo-nominated/databases/(default)/documents/${path}`, { headers: ADMIN });
+  return res.ok;
+}

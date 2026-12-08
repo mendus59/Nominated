@@ -15,7 +15,7 @@ const AUTH_ERRORS = {
   "auth/too-many-requests": "Too many attempts. Please wait a moment and try again.",
   "auth/unauthorized-domain": "This site's domain isn't authorized in Firebase Authentication settings.",
 };
-const authError = (err) => AUTH_ERRORS[err.code] || err.message || "Something went wrong.";
+export const authError = (err) => AUTH_ERRORS[err.code] || err.message || "Something went wrong.";
 
 export function openAuth(reason = "", mode = "signin") {
   if (!fb.isConfigured) return;

@@ -163,6 +163,8 @@ code { background: var(--surface-2); padding: 0.1em 0.35em; border-radius: var(-
 .btn.ghost-light { background: transparent; border-color: var(--gold); color: var(--gold); }
 .btn.ghost-light:hover { background: var(--gold); color: #1e1e1e; }
 .btn.danger { color: var(--danger); }
+.btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+.panel.danger-zone { border-color: var(--danger); margin-top: 18px; }
 .btn.small { padding: 5px 10px; font-size: 0.72rem; }
 .btn.link {
   border: 0; background: none; padding: 0; color: var(--gold-text); text-decoration: underline;
