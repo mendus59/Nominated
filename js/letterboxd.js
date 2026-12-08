@@ -16,7 +16,7 @@ const IMPORT_MAX_BYTES = 1_000_000; // Letterboxd's importer limit per file
 // RFC 4180 parser (quoted fields, "" escapes, newlines inside quotes). Returns objects keyed
 // by the header row.
 export function parseCsv(text) {
-  text = text.replace(/^﻿/, "");
+  text = text.replace(/^\uFEFF/, "");
   const rows = [];
   let row = [];
   let field = "";
@@ -189,7 +189,7 @@ export function collectFilms(tables) {
 export const titleKey = (s) =>
   s
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(/^(the|a|an) /, "")
