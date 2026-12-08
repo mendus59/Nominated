@@ -93,13 +93,14 @@ test("create, join, vote, print and score a watch party pool", async ({ browser 
   await open(b, "#/join/not-a-real-invite-code-123");
   await expect(b.getByRole("heading", { name: "Invite not found" })).toBeVisible();
 
-  // The show starts in a few seconds (the organizer's app moves the lock time to match).
-  world.ceremonyAt = new Date(Date.now() + 6_000).toISOString();
+  // The show starts in 25 seconds (the organizer's app moves the lock time to match).
+  const showStart = Date.now() + 25_000;
+  world.ceremonyAt = new Date(showStart).toISOString();
   await open(a, "#/pools");
   await a.reload(); // (only the hash changed, so load the new schedule)
   await a.getByRole("link", { name: "Open" }).click();
   await expect(a.locator("#pool-status")).toContainText("the show starts");
-  await a.waitForTimeout(7_000);
+  await a.waitForTimeout(Math.max(0, showStart - Date.now()) + 1_000);
 
   // Winners are in: scores, revealed picks, and closed categories.
   world.winners = true;
