@@ -11,11 +11,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@firebase/rules-unit-testing": "^5.0.2",
-    "@playwright/test": "1.63.0",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "1.65.2",
     "eslint": "^10.16.0",
-    "firebase": "^12.19.0",
-    "firebase-tools": "^14.27.0",
+    "firebase": "^13.4.0",
+    "firebase-tools": "^15.38.1",
     "globals": "^17.15.0"
   }
 }
