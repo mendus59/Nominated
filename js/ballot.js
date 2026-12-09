@@ -24,6 +24,31 @@ export function ceremonyTime(e) {
   return null;
 }
 
+// Earlier ceremonies a pool can replay, newest first: [{ edition, year }] where year is the
+// film year (e.g. the 98th honored 2025 films).
+export function pastEditions() {
+  const years = new Map();
+  for (const m of state.movies) for (const n of m.n) if (!years.has(n.cer)) years.set(n.cer, String(n.ay).slice(0, 4));
+  const next = upcomingEdition()?.edition ?? Infinity;
+  return [...years].filter(([e]) => e < next).sort((a, b) => b[0] - a[0]).map(([edition, year]) => ({ edition, year }));
+}
+
+export const filmYear = (edition) => pastEditions().find((p) => p.edition === edition)?.year ?? "";
+
+// A pool for an earlier ceremony; its results are revealed by the organizer, not the show.
+export const isPast = (pool) => Boolean(pool?.past);
+export const revealed = (pool, now = new Date()) => Boolean(pool?.locksAt && now >= pool.locksAt);
+// Far enough ahead that a past pool's picks stay open until the organizer reveals the results.
+export const NOT_REVEALED = new Date("2100-01-01T00:00:00Z");
+
+// The ballot as the pool sees it: in a past pool with hidden winners, nobody has won yet
+// until the results are revealed.
+export function visibleBallot(pool, now = new Date()) {
+  const ballot = ballotFor(pool.edition);
+  if (!isPast(pool) || pool.showWinners || revealed(pool, now)) return ballot;
+  return ballot.map((c) => ({ ...c, winners: new Set(), nominees: c.nominees.map((n) => ({ ...n, won: false })) }));
+}
+
 // Points per category. Bigger awards are worth more; the organizer can change any of them.
 export function defaultPoints(cat) {
   if (cat === "BEST PICTURE") return 10;
@@ -106,12 +131,14 @@ export function templateCategories(edition) {
 // announced (or for every category when the show starts, if the organizer chose that).
 export function votingState(pool, ballot, now = new Date()) {
   const started = pool.locksAt && now >= pool.locksAt;
+  if (isPast(pool)) return started ? { open: false, reason: "revealed" } : { open: true };
   if (!ballot.length) return { open: false, reason: "nominations" };
   if (pool.mode === "start" && started) return { open: false, reason: "started" };
   return { open: true };
 }
 
 export function categoryClosed(pool, cat, now = new Date()) {
+  if (isPast(pool)) return revealed(pool, now);
   if (cat.winners.size) return true;
   if (pool.closed?.[cat.name]) return true;
   return pool.mode === "start" && pool.locksAt && now >= pool.locksAt;
