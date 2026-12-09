@@ -144,7 +144,7 @@ test("replay an earlier year with the winners hidden, then reveal", async ({ pag
   await expect(page.locator("#pool-status")).toContainText("The winners are hidden");
   await expect(page.locator("#pool-ballot .win-badge")).toHaveCount(0);
 
-  await pick(page, "Best Picture", /^Anora/).check();
+  await pick(page, "Best Picture", /Anora/).check();
   await pick(page, "Best Director", /Brady Corbet/).check();
   await expect(page.locator("#ballot-save")).toContainText("Saved · 2 of");
 
@@ -152,7 +152,7 @@ test("replay an earlier year with the winners hidden, then reveal", async ({ pag
   await expect(page.locator(".toast")).toContainText("Results revealed");
   await expect(page.locator("#pool-status")).toContainText("Results are in");
   await expect(page.locator("#pool-standings")).toContainText("10 pts"); // Anora won; Corbet didn't
-  await expect(pick(page, "Best Picture", /^Anora/)).toBeDisabled();
+  await expect(pick(page, "Best Picture", /Anora/)).toBeDisabled();
   await expect(page.locator("fieldset.ballot-cat").first().locator(".win-badge")).toHaveCount(1);
   await expect(page.locator("fieldset.ballot-cat").first()).toContainText("Pool favorite");
 });
